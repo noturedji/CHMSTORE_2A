@@ -1,5 +1,6 @@
 <?php
-require '../controller/Controller.php';
+require '../controllers/adminController.php';
+require_once '../models/adminModels.php';
 MainController::requireLogin();
 
 $orders = OrderModel::getAll();
@@ -24,15 +25,13 @@ $stats  = OrderModel::getDashboardStats();
             <span class="brand-text">CHMSTORE</span>
         </div>
         <div class="nav-pills-container">
-            <a href="admin_productlist.php" class="nav-pill"><i class="fas fa-box"></i> Products</a>
-            <a href="admin_orders.php"      class="nav-pill active"><i class="fas fa-shopping-cart"></i> Orders</a>
-            <a href="admin_contacts.php"    class="nav-pill"><i class="fas fa-address-book"></i> Messages</a>
-            <a href="admin_logout.php"      class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            <a href="adminDashboard.php"   class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminDashboard.php' ? 'active' : '' ?>"><i class="fas fa-th-large"></i> Dashboard</a>
+            <a href="adminProductList.php" class="nav-pill <?= (basename($_SERVER['PHP_SELF']) == 'adminProductList.php' || basename($_SERVER['PHP_SELF']) == 'adminAddProduct.php') ? 'active' : '' ?>"><i class="fas fa-box"></i> Products</a>
+            <a href="adminOrders.php"      class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminOrders.php' ? 'active' : '' ?>"><i class="fas fa-shopping-cart"></i> Orders</a>
+            <a href="adminContacts.php"    class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminContacts.php' ? 'active' : '' ?>"><i class="fas fa-address-book"></i> Messages</a>
+            <a href="adminLogout.php" class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
         </div>
         <div class="nav-right-actions">
-            <div class="notification-bell" id="notifTrigger">
-                <i class="fas fa-bell"></i><span class="badge red"><?= MessageModel::unreadCount() ?></span>
-            </div>
             <div class="admin-profile-pill">
                 <div class="admin-text">
                     <span class="admin-name"><?= htmlspecialchars(UserModel::getCurrentAdmin()) ?></span>
@@ -57,7 +56,6 @@ $stats  = OrderModel::getDashboardStats();
     <main class="main-content-area">
         <h2 class="page-title">Orders Dashboard</h2>
 
-        <!-- OVERVIEW CARDS -->
         <div class="dashboard-cards-grid">
             <div class="dashboard-card">
                 <span class="dash-value" id="totalOrdersToday"><?= (int)$stats['total_orders'] ?></span>
@@ -77,7 +75,6 @@ $stats  = OrderModel::getDashboardStats();
             </div>
         </div>
 
-        <!-- FILTER PILLS + SEARCH -->
         <div class="orders-toolbar">
             <div class="status-filters">
                 <button class="status-pill active" data-filter="all">All</button>
@@ -90,7 +87,6 @@ $stats  = OrderModel::getDashboardStats();
             <input id="orderSearchInput" type="text" placeholder="Search by ID, student, status…">
         </div>
 
-        <!-- ORDERS TABLE -->
         <div class="table-card">
             <table class="orders-table">
                 <thead>
@@ -179,10 +175,8 @@ $stats  = OrderModel::getDashboardStats();
         <div class="summary-footer" id="summaryDynamicStatusActions"></div>
     </aside>
 
-    <!-- TOAST CONTAINER -->
     <div id="notificationContainer" class="toast-container"></div>
 
-    <!-- GENERIC CONFIRMATION MODAL -->
     <div id="confirmationModal" class="modal-overlay">
         <div class="modal-card">
             <h3 id="modalTitle">Confirm</h3>
@@ -194,7 +188,6 @@ $stats  = OrderModel::getDashboardStats();
         </div>
     </div>
 
-    <!-- CANCEL-REASON MODAL -->
     <div id="cancelReasonModal" class="modal-overlay">
         <div class="modal-card">
             <h3>Cancel Order <span id="cancelReasonOrderId"></span></h3>
@@ -212,7 +205,6 @@ $stats  = OrderModel::getDashboardStats();
         </div>
     </div>
 
-    <!-- PAYMENT STUB MODAL -->
     <div id="paymentStubDisplayModal" class="modal-overlay">
         <div class="modal-card wide">
             <div class="modal-header">

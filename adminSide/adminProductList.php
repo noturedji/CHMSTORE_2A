@@ -1,5 +1,6 @@
 <?php
-require '../controller/Controller.php';
+require '../controllers/adminController.php';
+require_once '../models/adminModels.php';
 MainController::requireLogin();
 
 $category = $_GET['category'] ?? 'all';
@@ -12,7 +13,7 @@ $products = ProductModel::getAll($category==='all'?null:$category, $search ?: nu
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin - Product List | CHMSTORE</title>
-    <link rel="stylesheet" href="css/admin_productlist.css">
+    <link rel="stylesheet" href="../adminSide/css/admin_productlist.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -25,18 +26,13 @@ $products = ProductModel::getAll($category==='all'?null:$category, $search ?: nu
             <span class="brand-text">CHMSTORE</span>
         </div>
         <div class="nav-pills-container">
-            <a href="#" class="nav-pill"><i class="fas fa-th-large"></i> Dashboard</a>
-            <a href="admin_productlist.php" class="nav-pill active"><i class="fas fa-box"></i> Products</a>
-            <a href="admin_orders.php" class="nav-pill"><i class="fas fa-shopping-cart"></i> Orders</a>
-            <a href="#" class="nav-pill"><i class="fas fa-clipboard-list"></i> Inventory</a>
-            <a href="admin_contacts.php" class="nav-pill"><i class="fas fa-address-book"></i> Messages</a>
-            <a href="admin_logout.php" class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            <a href="adminDashboard.php"   class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminDashboard.php' ? 'active' : '' ?>"><i class="fas fa-th-large"></i> Dashboard</a>
+            <a href="adminProductList.php" class="nav-pill <?= (basename($_SERVER['PHP_SELF']) == 'adminProductList.php' || basename($_SERVER['PHP_SELF']) == 'adminAddProduct.php') ? 'active' : '' ?>"><i class="fas fa-box"></i> Products</a>
+            <a href="adminOrders.php"      class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminOrders.php' ? 'active' : '' ?>"><i class="fas fa-shopping-cart"></i> Orders</a>
+            <a href="adminContacts.php"    class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminContacts.php' ? 'active' : '' ?>"><i class="fas fa-address-book"></i> Messages</a>
+            <a href="adminLogout.php" class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
         </div>
         <div class="nav-right-actions">
-            <div class="notification-bell" id="notifTrigger">
-                <i class="fas fa-bell"></i>
-                <span class="badge red"><?= MessageModel::unreadCount() ?></span>
-            </div>
             <div class="admin-profile-pill">
                 <div class="admin-text">
                     <span class="admin-name"><?= htmlspecialchars(UserModel::getCurrentAdmin()) ?></span>
@@ -72,7 +68,7 @@ $products = ProductModel::getAll($category==='all'?null:$category, $search ?: nu
                     <input type="text" placeholder="Search products..."
                            class="list-search-input" value="<?= htmlspecialchars($search) ?>">
                 </div>
-                <a href="admin_addproduct.php" class="add-product-btn" data-testid="add-product-btn">
+                <a href="adminAddProduct.php" class="add-product-btn" data-testid="add-product-btn">
                     <i class="fas fa-plus"></i> Add Product
                 </a>
             </div>
@@ -141,7 +137,8 @@ $products = ProductModel::getAll($category==='all'?null:$category, $search ?: nu
                     </div>
                     <div class="lc-click-overlay">
                         <div class="lc-overlay-buttons">
-                            <a href="admin_addproduct.php?id=<?= (int)$p['id'] ?>"
+                            <!-- Link to add product view for updating -->
+                            <a href="adminAddProduct.php?id=<?= (int)$p['id'] ?>"
                                class="btn-overlay-update"
                                data-testid="update-product-<?= (int)$p['id'] ?>"><i class="fas fa-pen"></i> Update</a>
                             <button type="button" class="btn-overlay-unpublish"
@@ -161,6 +158,6 @@ $products = ProductModel::getAll($category==='all'?null:$category, $search ?: nu
     </main>
 </div>
 
-<script src="js/admin_productlist.js"></script>
+<script src="../adminSide/js/admin_productlist.js"></script>
 </body>
 </html>

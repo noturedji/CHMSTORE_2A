@@ -1,54 +1,19 @@
 <?php
-require '../controller/Controller.php';
+require '../controllers/adminController.php';
+require_once '../models/adminModels.php';
 MainController::requireLogin();
 
 $editing  = false;
 $product  = null;
 $variants = [];
+
+// Keep GET logic for fetching product details to prefill the form
 if (!empty($_GET['id'])) {
     $product = ProductModel::getById((int)$_GET['id']);
-    if ($product) { $editing = true; $variants = $product['variants']; }
-}
-
-// ------------ Handle POST ------------
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $data = [
-        'name'        => $_POST['name']        ?? '',
-        'description' => $_POST['description'] ?? '',
-        'category'    => $_POST['category']    ?? 'Uniforms',
-        'price'       => $_POST['price']       ?? 0,
-        'status'      => $_POST['status']      ?? 'published',
-        'image'       => DEFAULT_PRODUCT_IMAGE,
-    ];
-
-    // Image upload
-    if (!empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['tmp_name'])) {
-        if (!is_dir(UPLOAD_DIR)) @mkdir(UPLOAD_DIR, 0777, true);
-        $ext   = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION) ?: 'jpg');
-        $fname = 'p_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
-        if (move_uploaded_file($_FILES['image']['tmp_name'], UPLOAD_DIR . '/' . $fname)) {
-            $data['image'] = UPLOAD_URL . '/' . $fname;
-        }
-    } elseif (!empty($_POST['existing_image'])) {
-        $data['image'] = $_POST['existing_image'];
+    if ($product) { 
+        $editing = true; 
+        $variants = $product['variants']; 
     }
-
-    if ($editing) {
-        ProductModel::update((int)$product['id'], $data);
-        ProductModel::deleteVariants((int)$product['id']);
-        $pid = (int)$product['id'];
-    } else {
-        $pid = ProductModel::create($data);
-    }
-
-    if (!empty($_POST['variants']) && is_array($_POST['variants'])) {
-        foreach ($_POST['variants'] as $v) {
-            if (empty($v['size']) && empty($v['color']) && empty($v['variant_name'])) continue;
-            ProductModel::addVariant($pid, $v);
-        }
-    }
-
-    MainController::redirect('admin_productlist.php');
 }
 
 $initialImage = $product['image'] ?? '../assets/images/uniformnobg.png';
@@ -59,7 +24,7 @@ $initialImage = $product['image'] ?? '../assets/images/uniformnobg.png';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin - <?= $editing?'Edit':'Add' ?> Product | CHMSTORE</title>
-    <link rel="stylesheet" href="css/admin_addproduct.css">
+    <link rel="stylesheet" href="../adminSide/css/admin_addproduct.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -67,25 +32,48 @@ $initialImage = $product['image'] ?? '../assets/images/uniformnobg.png';
 <div class="admin-layout-100vh">
 
     <nav class="pill-navbar">
-        <div class="nav-brand">
-            <div class="brand-logo-placeholder">CH</div>
-            <span class="brand-text">CHMSTORE</span>
+    <div class="nav-brand">
+        <div class="brand-logo-placeholder">CH</div>
+        <span class="brand-text">CHMSTORE</span>
+    </div>
+    
+    <div class="nav-pills-container">
+        <a href="adminDashboard.php"   class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminDashboard.php' ? 'active' : '' ?>"><i class="fas fa-th-large"></i> Dashboard</a>
+        <a href="adminProductList.php" class="nav-pill <?= (basename($_SERVER['PHP_SELF']) == 'adminProductList.php' || basename($_SERVER['PHP_SELF']) == 'adminAddProduct.php') ? 'active' : '' ?>"><i class="fas fa-box"></i> Products</a>
+        <a href="adminOrders.php"      class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminOrders.php' ? 'active' : '' ?>"><i class="fas fa-shopping-cart"></i> Orders</a>
+        <a href="adminContacts.php"    class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminContacts.php' ? 'active' : '' ?>"><i class="fas fa-address-book"></i> Messages</a>
+        <a href="adminLogout.php"      class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+    
+    <div class="nav-right-actions">
+        <!-- The bell icon ensures the layout doesn't shift -->
+        <button id="notifTrigger" class="notification-bell">
+            <i class="fas fa-bell"></i>
+        </button>
+        <div class="admin-profile-pill">
+            <div class="admin-text">
+                <span class="admin-name"><?= htmlspecialchars(UserModel::getCurrentAdmin()) ?></span>
+                <span class="admin-role">Manager</span>
+            </div>
         </div>
-        <div class="nav-pills-container">
-            <a href="admin_productlist.php" class="nav-pill active"><i class="fas fa-box"></i> Products</a>
-            <a href="admin_orders.php"      class="nav-pill"><i class="fas fa-shopping-cart"></i> Orders</a>
-            <a href="admin_contacts.php"    class="nav-pill"><i class="fas fa-address-book"></i> Messages</a>
-            <a href="admin_logout.php"      class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
-        </div>
-    </nav>
+    </div>
+</nav>
+
+    <!-- Notification panel (gin hukas ko) -->
+
 
     <main class="main-content-area">
         <div class="page-title-row">
             <h2><?= $editing?'Edit Product':'Add New Product' ?></h2>
-            <a href="admin_productlist.php" class="back-link"><i class="fas fa-arrow-left"></i> Back to list</a>
+            <a href="adminProductList.php" class="back-link"><i class="fas fa-arrow-left"></i> Back to list</a>
         </div>
 
-        <form id="productForm" method="POST" enctype="multipart/form-data" data-testid="product-form">
+        <!-- FORM ACTION ROUTES TO CONTROLLER -->
+        <form id="productForm" action="../controllers/adminController.php?method=addProduct" method="POST" enctype="multipart/form-data" data-testid="product-form">
+            
+            <?php if($editing): ?>
+                <input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>">
+            <?php endif; ?>
 
             <!-- IMAGE UPLOADER -->
             <section class="form-card">
@@ -163,7 +151,6 @@ $initialImage = $product['image'] ?? '../assets/images/uniformnobg.png';
             <section class="form-card">
                 <h3>Variants</h3>
 
-                <!-- Apparel controls (Uniforms / PE Attire) -->
                 <div id="apparelControls" class="variant-picker-row">
                     <div class="picker-column">
                         <label>Size</label>
@@ -189,7 +176,6 @@ $initialImage = $product['image'] ?? '../assets/images/uniformnobg.png';
                     </div>
                 </div>
 
-                <!-- Non-apparel -->
                 <div id="nonApparelControls" style="display:none">
                     <p class="hint">For Lanyards / College Items use "Add Custom Variant" below.</p>
                 </div>
@@ -251,7 +237,7 @@ $initialImage = $product['image'] ?? '../assets/images/uniformnobg.png';
 
             <!-- ACTION BAR -->
             <div class="form-action-bar">
-                <a href="admin_productlist.php" class="btn-secondary">Cancel</a>
+                <a href="adminProductList.php" class="btn-secondary">Cancel</a>
                 <button type="submit" class="btn-primary" data-testid="save-product-btn">
                     <?= $editing ? 'Update Product' : 'Add Product' ?>
                 </button>
@@ -281,6 +267,6 @@ $initialImage = $product['image'] ?? '../assets/images/uniformnobg.png';
     </div>
 </div>
 
-<script src="js/admin_addproduct.js"></script>
+<script src="../adminSide/js/admin_addproduct.js"></script>
 </body>
 </html>

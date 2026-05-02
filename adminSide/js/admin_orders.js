@@ -86,17 +86,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Backend call
     async function updateOrderOnServer(orderId, status, extra = {}) {
-        const body = new URLSearchParams({ order_id: orderId, status, ...extra });
-        const resp = await fetch("admin_update_order.php", {
-            method: "POST",
-            headers: { "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded" },
-            body,
-        });
-        if (!resp.ok) throw new Error("Network error " + resp.status);
-        const data = await resp.json();
-        if (!data.ok) throw new Error(data.error || "Update failed");
-        return data;
-    }
+    const body = new URLSearchParams({ 
+        method: "updateOrderStatus",     // ← This is the important line
+        order_id: orderId, 
+        status, 
+        ...extra 
+    });
+
+    const resp = await fetch("../controllers/adminController.php", {
+        method: "POST",
+        headers: { 
+            "X-Requested-With": "XMLHttpRequest", 
+            "Content-Type": "application/x-www-form-urlencoded" 
+        },
+        body,
+    });
+
+    if (!resp.ok) throw new Error("Network error " + resp.status);
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || "Update failed");
+    return data;
+}
 
     // ---------- CONFIRM MODAL ----------
     function showConfirmationModal(title, message, callback) {

@@ -1,7 +1,6 @@
 /**
- * admin_contacts.js
- * - Loads messages from <script id="messages-data" type="application/json"> (rendered by PHP)
- * - Star / move / delete / mark_read / send all persist via admin_message_action.php
+ * admin_contacts.js - FIXED VERSION
+ * Now correctly calls adminController.php?method=handleInboxAction
  */
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -46,13 +45,23 @@ document.addEventListener("DOMContentLoaded", () => {
     const emojiPicker              = document.getElementById("emojiPicker");
     const emojiBtn                 = document.getElementById("emojiBtn");
 
-    // ===== API HELPER =====
+    // ===== API HELPER - FIXED =====
     async function api(action, payload = {}) {
-        const resp = await fetch("admin_message_action.php", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
-            body: JSON.stringify({ action, ...payload }),
+        const body = new URLSearchParams({
+            method: "handleInboxAction",
+            action: action,
+            ...payload
         });
+
+        const resp = await fetch("../controllers/adminController.php", {
+            method: "POST",
+            headers: { 
+                "X-Requested-With": "XMLHttpRequest", 
+                "Content-Type": "application/x-www-form-urlencoded" 
+            },
+            body,
+        });
+        
         if (!resp.ok) throw new Error("Network " + resp.status);
         const data = await resp.json();
         if (!data.ok) throw new Error(data.error || "Action failed");

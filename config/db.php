@@ -5,7 +5,7 @@
 
 define('DB_HOST', getenv('CHMSTORE_DB_HOST') ?: '127.0.0.1');
 define('DB_PORT', getenv('CHMSTORE_DB_PORT') ?: '3306');
-define('DB_NAME', getenv('CHMSTORE_DB_NAME') ?: 'chmstore');
+define('DB_NAME', getenv('CHMSTORE_DB_NAME') ?: 'chmstoretest');
 define('DB_USER', getenv('CHMSTORE_DB_USER') ?: 'root');
 define('DB_PASS', getenv('CHMSTORE_DB_PASS') ?: '');
 define('DB_CHARSET', 'utf8mb4');

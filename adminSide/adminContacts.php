@@ -1,5 +1,6 @@
 <?php
-require '../controller/Controller.php';
+require '../controllers/adminController.php';
+require_once '../models/adminModels.php';
 MainController::requireLogin();
 
 $messages = MessageModel::getAll();     // all folders — JS filters
@@ -23,16 +24,40 @@ $messages = MessageModel::getAll();     // all folders — JS filters
             <span class="brand-text">CHMSTORE</span>
         </div>
         <div class="nav-pills-container">
-            <a href="admin_productlist.php" class="nav-pill"><i class="fas fa-box"></i> Products</a>
-            <a href="admin_orders.php"      class="nav-pill"><i class="fas fa-shopping-cart"></i> Orders</a>
-            <a href="admin_contacts.php"    class="nav-pill active"><i class="fas fa-address-book"></i> Messages</a>
-            <a href="admin_logout.php"      class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            <a href="adminDashboard.php"   class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminDashboard.php' ? 'active' : '' ?>"><i class="fas fa-th-large"></i> Dashboard</a>
+            <a href="adminProductList.php" class="nav-pill <?= (basename($_SERVER['PHP_SELF']) == 'adminProductList.php' || basename($_SERVER['PHP_SELF']) == 'adminAddProduct.php') ? 'active' : '' ?>"><i class="fas fa-box"></i> Products</a>
+            <a href="adminOrders.php"      class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminOrders.php' ? 'active' : '' ?>"><i class="fas fa-shopping-cart"></i> Orders</a>
+            <a href="adminContacts.php"    class="nav-pill <?= basename($_SERVER['PHP_SELF']) == 'adminContacts.php' ? 'active' : '' ?>"><i class="fas fa-address-book"></i> Messages</a>
+            <a href="adminLogout.php" class="nav-pill"><i class="fas fa-sign-out-alt"></i> Logout</a>
+        </div>
+        <div class="nav-right-actions">
+            <div class="admin-profile-pill">
+                <div class="admin-text">
+                    <span class="admin-name"><?= htmlspecialchars(UserModel::getCurrentAdmin()) ?></span>
+                    <span class="admin-role">Manager</span>
+                </div>
+            </div>
         </div>
     </nav>
 
+    <!-- Notification panel -->
+    <div id="notifPanel" class="notif-panel">
+        <div class="notif-header">
+            <span>Notifications</span>
+            <button id="closeNotif" class="close-notif-btn"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="notif-tabs">
+            <button class="notif-tab active">All</button>
+            <button class="notif-tab">Orders</button>
+            <button class="notif-tab">System</button>
+        </div>
+        <div class="notif-body">
+            <p style="padding:16px;color:#888">All caught up.</p>
+        </div>
+    </div>
+
     <main class="gmail-layout">
 
-        <!-- SIDEBAR -->
         <aside class="gmail-sidebar">
             <button id="btnComposeNew" class="btn-compose"><i class="fas fa-pen"></i> Compose</button>
             <nav class="gmail-folders">
@@ -44,7 +69,6 @@ $messages = MessageModel::getAll();     // all folders — JS filters
             </nav>
         </aside>
 
-        <!-- MAIN -->
         <section class="gmail-main">
 
             <!-- Toolbar -->
@@ -104,14 +128,12 @@ $messages = MessageModel::getAll();     // all folders — JS filters
                     </div>
                     <div id="readBody" class="read-content"></div>
 
-                    <!-- Pill buttons -->
                     <div id="footerPillBtns" class="reply-pills">
                         <button id="btnTopReply"     type="button"><i class="fas fa-reply"></i> Reply</button>
                         <button id="btnBottomReply"  type="button"><i class="fas fa-reply"></i> Reply</button>
                         <button id="btnBottomForward" type="button"><i class="fas fa-share"></i> Forward</button>
                     </div>
 
-                    <!-- Inline reply -->
                     <div id="inlineReplyBox" class="inline-reply" style="display:none">
                         <div class="reply-tabs">
                             <button id="replyTab"   type="button" class="tab active">Reply</button>
@@ -160,7 +182,6 @@ $messages = MessageModel::getAll();     // all folders — JS filters
     <div id="notificationContainer" class="toast-container"></div>
 </div>
 
-<!-- Seed real DB rows into the page for the JS to consume -->
 <script id="messages-data" type="application/json">
 <?= json_encode($messages, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP) ?>
 </script>
@@ -169,6 +190,25 @@ $messages = MessageModel::getAll();     // all folders — JS filters
         name:  <?= json_encode(UserModel::getCurrentAdmin()) ?>,
         email: 'admin@chmstore.edu.ph',
     };
+    
+    document.addEventListener("DOMContentLoaded", () => {
+        const notifTrigger = document.getElementById("notifTrigger");
+        const notifPanel   = document.getElementById("notifPanel");
+        const closeNotif   = document.getElementById("closeNotif");
+
+        if (notifTrigger && notifPanel) {
+            notifTrigger.addEventListener("click", e => { 
+                e.stopPropagation(); 
+                notifPanel.classList.toggle("show"); 
+            });
+            closeNotif && closeNotif.addEventListener("click", e => { 
+                e.stopPropagation(); 
+                notifPanel.classList.remove("show"); 
+            });
+            notifPanel.addEventListener("click", e => e.stopPropagation());
+            document.addEventListener("click", () => notifPanel.classList.remove("show"));
+        }
+    });
 </script>
 <script src="js/admin_contacts.js"></script>
 </body>

@@ -2,7 +2,7 @@
 /**
  * php sql/seed.php  — resets and seeds the DB.
  */
-require __DIR__ . '/../controller/Controller.php';
+require __DIR__ . '/../controllers/Controller.php';
 $pdo = Database::pdo();
 
 $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
@@ -13,8 +13,8 @@ $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
 // Admin
 $pdo->prepare('INSERT INTO users (username,password_hash,full_name,role) VALUES (?,?,?,?)')
-    ->execute(['iamsuperadmin', password_hash('Admin@123',PASSWORD_DEFAULT), 'Admin Rose','admin']);
-echo "[OK] admin iamsuperadmin / Admin@123\n";
+    ->execute(['admin', password_hash('admin123',PASSWORD_DEFAULT), 'Admin Chmstore','admin']);
+echo "[OK] admin / admin123\n";
 
 // Students
 $students = [
@@ -129,4 +129,4 @@ $mi = $pdo->prepare('INSERT INTO messages (sender_type,sender_name,sender_email,
 foreach ($msgs as $m) $mi->execute($m);
 echo "[OK] messages\n";
 
-echo "\nAll set. Login at adminLogin.php with  iamsuperadmin / Admin@123\n";
+echo "\nAll set. Login at adminLogin.php with  admin / admin123\n";
