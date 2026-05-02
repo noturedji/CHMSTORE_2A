@@ -39,7 +39,6 @@ body { background: #f6f7fa; color: var(--text-dark); font-size: 13px; overflow: 
 .brand-text { font-weight:700; letter-spacing:1px; font-size:.95rem; color: var(--text-dark); }
 .nav-pills-container { display: flex; gap: 4px; }
 
-/* FIXED NAV PILLS */
 .nav-pill { 
     padding: 7px 14px; 
     border-radius: var(--pill-radius); 
@@ -57,14 +56,8 @@ body { background: #f6f7fa; color: var(--text-dark); font-size: 13px; overflow: 
     transform: translateZ(0);
 }
 .nav-pill:hover { background: #f0f4f8; color: var(--text-dark); }
-.nav-pill.active { 
-    background: var(--forest-green); 
-    color: #fff; 
-    font-weight: 500; 
-    border: 1px solid var(--forest-green);
-}
+.nav-pill.active { background: var(--forest-green); color: #fff; font-weight: 500; border: 1px solid var(--forest-green); }
 
-/* Right Actions (Profile & Bell) */
 .nav-right-actions { display:flex; align-items:center; gap:14px; }
 .notification-bell { position:relative; cursor:pointer; color:var(--forest-green); font-size:1.1rem; display:flex; align-items:center; background:none; border:none; }
 .notification-bell .badge { position:absolute; top:-5px; right:-8px; background:var(--crimson); color:#fff; font-size:.6rem; padding:2px 5px; border-radius:10px; font-weight:700; }
@@ -368,11 +361,42 @@ body { background: #f6f7fa; color: var(--text-dark); font-size: 13px; overflow: 
 
 .hidden { display: none !important; }
 
-/* Responsive adjustments */
+/* ========================================= */
+/* RESPONSIVE ADJUSTMENTS                    */
+/* ========================================= */
 @media (max-width: 900px) {
-    .nav-pills-container { display: none; }
-    .gmail-layout { grid-template-columns: 60px 1fr; gap: 10px; }
+    /* Navbar Mobile Fix */
+    .pill-navbar { flex-wrap: wrap; padding: 10px 14px; border-radius: 16px; }
+    .nav-brand { flex: 1; }
+    .nav-pills-container { 
+        width: 100%; overflow-x: auto; margin-top: 10px; 
+        padding-bottom: 4px; display: flex; -webkit-overflow-scrolling: touch; 
+    }
+    .nav-pill { white-space: nowrap; }
+    
+    .gmail-layout { margin-top: 125px; height: calc(100vh - 145px); grid-template-columns: 60px 1fr; gap: 10px; }
     .gmail-sidebar .gmail-folder span:not(.folder-badge) { display: none; }
     .gmail-sidebar .btn-compose span { display: none; }
     .gmail-sidebar { padding: 20px 8px; align-items: center; }
+    .admin-name, .admin-role { display: none; }
+}
+
+@media (max-width: 768px) {
+    .gmail-layout { grid-template-columns: 1fr; height: auto; display: block; }
+    .gmail-sidebar { display: none; } /* Hide sidebar on smaller screens */
+    
+    .msg-row { grid-template-columns: 40px 1fr 70px; gap: 10px; padding: 12px 10px; }
+    .row-sender { display: none; } /* Hide sender column to save horizontal space */
+    
+    .read-sender-row { flex-direction: column; align-items: flex-start; }
+    .reply-pills { flex-direction: column; }
+    .reply-pills button { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 480px) {
+    .msg-row { grid-template-columns: 30px 1fr; }
+    .row-date { display: none; }
+    .gmail-toolbar { flex-wrap: wrap; justify-content: space-between; }
+    
+    .emoji-picker { width: 280px; right: 10px; grid-template-columns: repeat(8, 1fr); }
 }

@@ -39,7 +39,6 @@ body { background:#f6f7fa; color:var(--text-dark); font-size:13px; }
 .brand-text { font-weight:700; letter-spacing:1px; font-size:.95rem; color: var(--text-dark); }
 .nav-pills-container { display: flex; gap: 4px; }
 
-/* FIXED NAV PILLS */
 .nav-pill { 
     padding: 7px 14px; 
     border-radius: var(--pill-radius); 
@@ -57,14 +56,8 @@ body { background:#f6f7fa; color:var(--text-dark); font-size:13px; }
     transform: translateZ(0);
 }
 .nav-pill:hover { background: #f0f4f8; color: var(--text-dark); }
-.nav-pill.active { 
-    background: var(--forest-green); 
-    color: #fff; 
-    font-weight: 500; 
-    border: 1px solid var(--forest-green);
-}
+.nav-pill.active { background: var(--forest-green); color: #fff; font-weight: 500; border: 1px solid var(--forest-green); }
 
-/* Right Actions (Profile & Bell) */
 .nav-right-actions { display:flex; align-items:center; gap:14px; }
 .notification-bell { position:relative; cursor:pointer; color:var(--forest-green); font-size:1.1rem; display:flex; align-items:center; background:none; border:none; }
 .notification-bell .badge { position:absolute; top:-5px; right:-8px; background:var(--crimson); color:#fff; font-size:.6rem; padding:2px 5px; border-radius:10px; font-weight:700; }
@@ -73,7 +66,6 @@ body { background:#f6f7fa; color:var(--text-dark); font-size:13px; }
 .admin-name { font-size:.75rem; font-weight:700; color:var(--text-dark); }
 .admin-role { font-size:.6rem; color:var(--text-muted); }
 
-/* Notification Dropdown Panel */
 .notif-panel { position:fixed; top:75px; right:4%; width:340px; background:#fff; border-radius:var(--card-radius); border:1px solid var(--border-color); box-shadow:0 12px 40px rgba(0,0,0,.12); opacity:0; visibility:hidden; transform:translateY(10px); transition:all .25s; z-index:200; }
 .notif-panel.show { opacity:1; visibility:visible; transform:translateY(0); }
 .notif-header { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid var(--border-color); }
@@ -363,8 +355,38 @@ body { background:#f6f7fa; color:var(--text-dark); font-size:13px; }
     body > *:not(.print-document-wrapper) { display: none !important; }
     .print-document-wrapper { display: block !important; padding: 20px; }
 }
+
+/* ========================================= */
+/* RESPONSIVE ADJUSTMENTS                    */
+/* ========================================= */
 @media (max-width: 900px) {
     .dashboard-cards-grid { grid-template-columns: repeat(2, 1fr); }
-    .nav-pills-container { display: none; }
     .order-summary-panel { width: 100%; }
+    
+    /* Navbar Mobile Fix */
+    .pill-navbar { flex-wrap: wrap; padding: 10px 14px; border-radius: 16px; }
+    .nav-brand { flex: 1; }
+    .nav-pills-container { 
+        width: 100%; overflow-x: auto; margin-top: 10px; 
+        padding-bottom: 4px; display: flex; -webkit-overflow-scrolling: touch; 
+    }
+    .nav-pill { white-space: nowrap; }
+    .main-content-area { padding: 130px 3% 40px; }
+}
+
+@media (max-width: 768px) {
+    .orders-toolbar { flex-direction: column; align-items: stretch; gap: 12px; }
+    .status-filters { justify-content: center; }
+    #orderSearchInput { min-width: 100%; width: 100%; }
+    
+    .table-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .orders-table { min-width: 700px; }
+    .modal-card { width: 95%; padding: 16px; margin: 10px; }
+    .admin-name, .admin-role { display: none; }
+}
+
+@media (max-width: 480px) {
+    .dashboard-cards-grid { grid-template-columns: 1fr; }
+    .summary-header, .summary-footer { padding: 16px; }
+    .btn-summary-action { width: 100%; }
 }

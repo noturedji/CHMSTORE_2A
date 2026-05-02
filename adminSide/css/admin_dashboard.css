@@ -165,13 +165,35 @@ body { background:#f6f7fa; color:var(--text-dark); font-size:13px; }
 .action-card:hover { border-color: var(--forest-green); background: #fdfefe; box-shadow: 0 8px 20px rgba(10, 92, 54, 0.08); color: var(--forest-green); }
 .action-card:hover i { transform: scale(1.1); }
 
-/* Responsive adjustments */
+/* ========================================= */
+/* RESPONSIVE ADJUSTMENTS                    */
+/* ========================================= */
 @media (max-width: 1024px) {
     .dashboard-cards-grid, .quick-actions-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
 @media (max-width: 768px) {
-    .nav-pills-container { display: none; }
-    .welcome-banner { flex-direction: column; align-items: flex-start; gap: 20px; }
+    /* Navbar Mobile Fix */
+    .pill-navbar { flex-wrap: wrap; padding: 10px 14px; border-radius: 16px; }
+    .nav-brand { flex: 1; }
+    .nav-pills-container { 
+        width: 100%; 
+        overflow-x: auto; 
+        margin-top: 10px; 
+        padding-bottom: 4px; 
+        display: flex; 
+        -webkit-overflow-scrolling: touch; 
+    }
+    .nav-pill { white-space: nowrap; }
+    
+    .main-content-area { padding: 130px 4% 30px; } /* Increased top padding for taller navbar */
+    .welcome-banner { flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 20px; }
     .welcome-icon { display: none; }
-    .dashboard-cards-grid, .quick-actions-grid { grid-template-columns: 1fr; }
+    .admin-name, .admin-role { display: none; } /* keep profile pill compact */
+    .notif-panel { width: 300px; right: 2%; }
+}
+
+@media (max-width: 480px) {
+    .dashboard-cards-grid, .quick-actions-grid { grid-template-columns: 1fr; gap: 12px; }
+    .dashboard-card { padding: 18px; }
 }
