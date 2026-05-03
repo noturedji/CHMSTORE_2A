@@ -1,0 +1,218 @@
+<?php
+require_once __DIR__ . '/../models/clientSideModel.php';
+
+class ClientSideController {
+
+    // ==========================================
+    // STOREFRONT LOGIC
+    // ==========================================
+    public static function getHomePageData($getParams) {
+        $categoryFilter = $getParams['category'] ?? 'all';
+        $search         = trim($getParams['q'] ?? '');
+        $chipFilter     = $getParams['chip'] ?? 'best-seller';
+
+        $allProducts = ClientSideModel::getPublishedProducts(null, $search);
+
+        $byCategory = [];
+        foreach ($allProducts as $p) {
+            $byCategory[$p['category']][] = $p;
+        }
+
+        $flashProducts = $allProducts;
+        usort($flashProducts, fn($a, $b) => ($b['total_stock'] ?? 0) <=> ($a['total_stock'] ?? 0));
+        $flashProducts = array_slice($flashProducts, 0, 4);
+
+        $picks = $allProducts;
+        if ($categoryFilter !== 'all' && isset($byCategory[$categoryFilter])) {
+            $picks = $byCategory[$categoryFilter];
+        }
+
+        switch ($chipFilter) {
+            case 'keep-stylish':     
+                usort($picks, fn($a, $b) => strtotime($b['created_at'] ?? 'now') <=> strtotime($a['created_at'] ?? 'now')); break;
+            case 'special-discount': 
+                usort($picks, fn($a, $b) => ($b['price'] ?? 0) <=> ($a['price'] ?? 0)); break;
+            case 'official-store':   
+                $picks = array_values(array_filter($picks, fn($p) => $p['category'] === 'Uniforms')); break;
+            case 'coveted-product':  
+                usort($picks, fn($a, $b) => ($a['total_stock'] ?? 0) <=> ($b['total_stock'] ?? 0)); break;
+            case 'best-seller':
+            default:                 
+                usort($picks, fn($a, $b) => ($b['total_stock'] ?? 0) <=> ($a['total_stock'] ?? 0)); break;
+        }
+        $picks = array_slice($picks, 0, 8);
+
+        return [
+            'categoryFilter' => $categoryFilter,
+            'search'         => $search,
+            'chipFilter'     => $chipFilter,
+            'byCategory'     => $byCategory,
+            'flashProducts'  => $flashProducts,
+            'picks'          => $picks
+        ];
+    }
+    
+    public static function stockPct(int $stock, int $sold = 15): int {
+        $total = $stock + $sold;
+        return $total ? (int)round(($sold / $total) * 100) : 0;
+    }
+
+    public static function fakeOldPrice(float $p): int { 
+        return (int)round($p * 1.3 / 10) * 10; 
+    }
+
+    public static function soldLabel(int $stock): string {
+        $sold = max(1, 45 - (int)floor($stock / 4));
+        if ($sold > 10000) return '10K+ Sold';
+        if ($sold > 5000)  return '5K+ Sold';
+        if ($sold > 1000)  return '1K+ Sold';
+        if ($sold > 500)   return '500+ Sold';
+        if ($sold > 100)   return '100+ Sold';
+        return $sold . ' Sold';
+    }
+
+    public static function resolveImage(?string $path): string {
+        $fallback = '../assets/images/uniformnobg.png'; 
+        if (!$path) return $fallback;
+        
+        $p = trim($path);
+        if (preg_match('#^(https?:|data:)#i', $p)) return $p;
+
+        if (str_starts_with($p, 'uploads/')) {
+            return '../adminSide/' . $p;
+        }
+
+        if (str_starts_with($p, '../')) {
+            return $p; 
+        }
+
+        return '../' . ltrim($p, '/');
+    }
+
+    // ==========================================
+    // FLASH MESSAGES FOR CLIENT SIDE
+    // ==========================================
+    public static function setFlash($type, $message) {
+        if (session_status() === PHP_SESSION_NONE) session_start();
+        $_SESSION['client_flash'] = ['type' => $type, 'message' => $message];
+    }
+
+    public static function getFlash() {
+        if (session_status() === PHP_SESSION_NONE) session_start();
+        if (isset($_SESSION['client_flash'])) {
+            $flash = $_SESSION['client_flash'];
+            unset($_SESSION['client_flash']);
+            return $flash;
+        }
+        return null;
+    }
+
+    // ==========================================
+    // AUTHENTICATION & CHECKOUT ROUTING
+    // ==========================================
+    public static function handleAuth() {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $action = $_POST['action'] ?? '';
+            
+            // --- REGISTRATION ---
+            if ($action === 'register') {
+                $studentNo = trim($_POST['school_id'] ?? ''); 
+                $name      = trim($_POST['full_name'] ?? '');
+                $email     = trim($_POST['email'] ?? '');
+                $pass      = $_POST['password'] ?? '';
+                
+                if (ClientSideModel::registerStudent($studentNo, $name, $email, $pass)) {
+                    ClientSideModel::loginStudent($email, $pass);
+                    header('Location: ../public/home.php'); 
+                    exit;
+                } else {
+                    self::setFlash('error_register', "Registration failed. The Student No. '{$studentNo}' or Email '{$email}' is already in use.");
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+            } 
+            
+            // --- LOGIN ---
+            elseif ($action === 'login') {
+                $email = trim($_POST['email'] ?? '');
+                $pass  = $_POST['password'] ?? '';
+                
+                $db = Database::pdo();
+                $stmt = $db->prepare("SELECT id, full_name, password_hash FROM students WHERE email = ? LIMIT 1");
+                $stmt->execute([$email]);
+                $student = $stmt->fetch();
+
+                if (!$student) {
+                    self::setFlash('error_login', "We couldn't find an account matching '{$email}'.");
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+
+                if (password_verify($pass, $student['password_hash'])) {
+                    if (session_status() === PHP_SESSION_NONE) session_start();
+                    $_SESSION['student_id']   = $student['id'];
+                    $_SESSION['student_name'] = $student['full_name'];
+                    header('Location: ../public/home.php'); 
+                    exit;
+                } else {
+                    self::setFlash('error_login', "Incorrect password. Please try again.");
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+            }
+
+            // --- PROCESS FINAL CHECKOUT ---
+            elseif ($action === 'process_checkout') {
+                if (session_status() === PHP_SESSION_NONE) session_start();
+                $studentId = $_SESSION['student_id'] ?? null;
+                
+                if (!$studentId) {
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+
+                $paymentMethod = $_POST['payment_method'] ?? 'Cash at BOA';
+                $proofImagePath = null;
+
+                // Handle GCash Proof Upload
+                if ($paymentMethod === 'Online Payment' && isset($_FILES['proof_image']) && $_FILES['proof_image']['error'] === UPLOAD_ERR_OK) {
+                    $uploadDir = '../assets/uploads/receipts/';
+                    if (!is_dir($uploadDir)) @mkdir($uploadDir, 0777, true);
+
+                    $ext = strtolower(pathinfo($_FILES['proof_image']['name'], PATHINFO_EXTENSION));
+                    $filename = 'receipt_' . time() . '_' . $studentId . '.' . $ext;
+                    $targetFile = $uploadDir . $filename;
+
+                    if (move_uploaded_file($_FILES['proof_image']['tmp_name'], $targetFile)) {
+                        $proofImagePath = $targetFile;
+                    } else {
+                        self::setFlash('error_checkout', "Failed to upload proof of payment.");
+                        header('Location: ../public/orderProcess.php');
+                        exit;
+                    }
+                }
+
+                // Call the checkout model function
+                $result = ClientSideModel::checkout($studentId, $paymentMethod, $proofImagePath);
+
+                if ($result['success']) {
+                    // Save the success data to session so we can show it on the home page
+                    $_SESSION['last_order'] = $result;
+                    header('Location: ../public/home.php?checkout=success');
+                    exit;
+                } else {
+                    self::setFlash('error_checkout', "Checkout failed: " . $result['error']);
+                    header('Location: ../public/orderProcess.php');
+                    exit;
+                }
+            }
+        }
+    }
+}
+
+// Route POST requests automatically when this file is hit
+// Note: We added 'process_checkout' to the allowed array here!
+if (isset($_POST['action']) && in_array($_POST['action'], ['login', 'register', 'process_checkout'])) {
+    ClientSideController::handleAuth();
+}
+?>

@@ -1,0 +1,65 @@
+:root {
+    --forest-green: #0a5c36;
+    --text-dark: #1a1a1a;
+    --text-muted: #6b7280;
+    --bg-color: #f3f4f6;
+    --border-color: #e5e7eb;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: "Poppins", sans-serif; }
+body { background: var(--bg-color); padding: 40px 20px; }
+
+.checkout-wrapper { max-width: 1000px; margin: 0 auto; }
+.back-btn { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; display: inline-block; margin-bottom: 20px; transition: 0.2s;}
+.back-btn:hover { color: var(--forest-green); }
+
+.checkout-title { font-size: 2rem; color: var(--text-dark); margin-bottom: 30px; font-weight: 700; }
+
+.checkout-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; align-items: start;}
+
+.checkout-card { background: #fff; padding: 30px; border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); margin-bottom: 20px; }
+.checkout-card h3 { font-size: 1.1rem; color: var(--text-dark); margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; display: flex; align-items: center; gap: 10px;}
+
+.input-group { margin-bottom: 15px; }
+.input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.input-group label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; font-weight: 500;}
+.input-group input { width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: 8px; background: #f9fafb; font-size: 0.95rem; color: #555; pointer-events: none; }
+
+/* Payment Options */
+.payment-option { display: flex; align-items: center; gap: 15px; padding: 15px; border: 2px solid var(--border-color); border-radius: 12px; margin-bottom: 15px; cursor: pointer; transition: 0.3s; }
+.payment-option:hover { border-color: #cbd5e1; }
+.payment-option.active { border-color: var(--forest-green); background: rgba(10,92,54,0.03); }
+.payment-option input[type="radio"] { display: none; }
+.pay-icon { font-size: 1.5rem; color: var(--forest-green); width: 40px; text-align: center;}
+.pay-info h4 { font-size: 1rem; color: var(--text-dark); }
+.pay-info p { font-size: 0.8rem; color: var(--text-muted); }
+
+/* GCash Window */
+.gcash-window { display: none; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 25px; text-align: center; margin-top: 10px; animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+.qr-container { background: #fff; padding: 20px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px;}
+.qr-container img { width: 200px; height: 200px; border-radius: 8px; margin-bottom: 15px; }
+.qr-container p { font-size: 0.9rem; color: var(--text-dark); }
+.qr-container strong { color: #005ce6; font-size: 1.2rem;}
+
+.upload-container label { display: block; font-size: 0.9rem; font-weight: 600; color: var(--text-dark); margin-bottom: 8px; }
+.upload-container input[type="file"] { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; margin-bottom: 5px; }
+.upload-container small { font-size: 0.75rem; color: var(--text-muted); }
+
+/* Summary */
+.summary-items { max-height: 300px; overflow-y: auto; margin-bottom: 20px; padding-right: 10px;}
+.s-item { display: flex; gap: 15px; align-items: center; margin-bottom: 15px; }
+.s-img { width: 60px; height: 60px; border-radius: 8px; background-size: cover; background-position: center; border: 1px solid #eee; }
+.s-details { flex: 1; }
+.s-details h4 { font-size: 0.9rem; color: var(--text-dark); }
+.s-details p { font-size: 0.8rem; color: var(--text-muted); }
+.s-price { font-weight: 600; font-size: 0.95rem; color: var(--forest-green); }
+
+.summary-totals { border-top: 1px solid var(--border-color); padding-top: 20px; margin-bottom: 25px; }
+.total-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.95rem; color: var(--text-muted); }
+.grand-total { font-size: 1.2rem; font-weight: 700; color: var(--text-dark); margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--border-color); }
+
+.btn-place-order { width: 100%; padding: 16px; background: var(--text-dark); color: #fff; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: 0.3s; }
+.btn-place-order:hover { background: var(--forest-green); transform: translateY(-2px); }
+
+@media(max-width: 768px) { .checkout-grid { grid-template-columns: 1fr; } }

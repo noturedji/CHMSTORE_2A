@@ -6,7 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 // ====================================================
 // CONNECT TO MODELS
 // ====================================================
-require_once '../models/adminModels.php'; // Make sure the path is correct depending on where you save the file!
+require_once '../models/adminModels.php';
 
 // ====================================================
 // MAIN CONTROLLER (Utilities & Auth)
@@ -93,44 +93,25 @@ class MainController {
 // ADMIN ACTIONS
 // ====================================================
 class AdminController {
+    
     public static function adminLogin() {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            ini_set('display_errors', 1);
-            error_reporting(E_ALL);
-
-            $username = $_POST['username'] ?? '';
+            $username = trim($_POST['username'] ?? '');
             $password = $_POST['password'] ?? '';
-
-            echo "<h3>Debug Mode Active</h3>";
-            echo "Attempting to login with Username: <strong>" . htmlspecialchars($username) . "</strong><br>";
 
             $db = Database::pdo();
             $stmt = $db->prepare("SELECT id, full_name, password_hash FROM users WHERE username = ? LIMIT 1");
             $stmt->execute([$username]);
             $user = $stmt->fetch();
 
-            if (!$user) {
-                die("<b style='color:red'>FAILURE:</b> The user '$username' was not found in the database. Your seed file did not run correctly, or you are connected to the wrong database.");
-            }
-
-            echo "User found in database. ID: " . $user['id'] . "<br>";
-            echo "Hash stored in database: " . $user['password_hash'] . "<br><br>";
-
-            if (password_verify($password, $user['password_hash'])) {
-                echo "<b style='color:green'>SUCCESS:</b> The password matches the hash perfectly.<br>";
-                
+            // Verify user exists and password is correct
+            if ($user && password_verify($password, $user['password_hash'])) {
+                // Success: Set session and redirect to dashboard
                 MainController::setAdminSession($user['id'], $user['full_name']);
-                if (!isset($_SESSION['admin_id'])) {
-                    die("<b style='color:red'>CRITICAL ERROR:</b> PHP Sessions are not working on your server. Check your php.ini configuration.");
-                }
-
-                echo "Session created successfully. <a href='../adminSide/adminProductList.php'>Click here to proceed to the dashboard.</a>";
-                die(); 
+                MainController::redirect('../adminSide/adminDashboard.php');
             } else {
-                echo "<b style='color:red'>FAILURE:</b> password_verify() failed.<br>";
-                echo "The password you typed does not match the hash in the database.<br>";
-                echo "If we hashed what you just typed, it would look like: " . password_hash($password, PASSWORD_DEFAULT);
-                die();
+                // Failure: Redirect back to login with an error
+                MainController::redirect('../adminSide/adminLogin.php?error=invalid');
             }
         }
     }
@@ -151,6 +132,7 @@ class AdminController {
                 'image'       => '../assets/images/uniformnobg.png', 
             ];
 
+            // Handle Image Upload
             if (!empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['tmp_name'])) {
                 $uploadDir = '../assets/uploads/';
                 if (!is_dir($uploadDir)) @mkdir($uploadDir, 0777, true);
@@ -165,6 +147,7 @@ class AdminController {
                 $data['image'] = $_POST['existing_image'];
             }
 
+            // Database Execution
             if ($editing) {
                 ProductModel::update($productId, $data);
                 ProductModel::deleteVariants($productId);
@@ -173,6 +156,7 @@ class AdminController {
                 $pid = ProductModel::create($data);
             }
 
+            // Save Variants
             if (!empty($_POST['variants']) && is_array($_POST['variants'])) {
                 foreach ($_POST['variants'] as $v) {
                     if (empty($v['size']) && empty($v['color']) && empty($v['variant_name'])) continue;

@@ -1,102 +1,92 @@
 <?php
 /**
  * home.php — CHMSTORE Student Storefront
- * Design from your uploaded home.php — fully preserved.
- * DB-connected: Flash Sale, Today's For You, Featured Collections,
- *               categories, and the notification bell count / list
- *               all pull from the real admin data.
  */
-require __DIR__ . '/../controller/Controller.php';
+require_once '../controllers/clientSideController.php';
 
-// -------- QUERY PARAMS --------
-$categoryFilter = $_GET['category'] ?? 'all';
-$search         = trim($_GET['q']    ?? '');
-$chipFilter     = $_GET['chip']      ?? 'best-seller'; // for "Todays For You!" section
-
-// -------- DATA --------
-$allProducts = ProductModel::getAll(null, $search ?: null, /*onlyPublished*/ true);
-
-// Group by category for the Featured Collections section
-$byCategory = [];
-foreach ($allProducts as $p) {
-    $byCategory[$p['category']][] = $p;
+// ========================================================
+// SECURITY GUARD: Kick them out if they aren't logged in
+// ========================================================
+if (!ClientSideModel::isStudentLoggedIn()) {
+    header('Location: studentLogin.php');
+    exit;
 }
 
-// Flash Sale (top 4 by stock)
-$flashProducts = $allProducts;
-usort($flashProducts, fn($a,$b) => ($b['total_stock'] ?? 0) <=> ($a['total_stock'] ?? 0));
-$flashProducts = array_slice($flashProducts, 0, 4);
+// Grab the logged-in student's ID and name from the session
+$studentId   = $_SESSION['student_id'];
+$studentName = $_SESSION['student_name'] ?? 'Student';
+// ========================================================
 
-// Today's For You grid (up to 8 from the active category filter)
-$picks = $allProducts;
-if ($categoryFilter !== 'all' && isset($byCategory[$categoryFilter])) {
-    $picks = $byCategory[$categoryFilter];
-}
-switch ($chipFilter) {
-    case 'keep-stylish':     // newest first
-        usort($picks, fn($a,$b) => strtotime($b['created_at']) <=> strtotime($a['created_at'])); break;
-    case 'special-discount': // highest-priced (biggest "discount" illusion)
-        usort($picks, fn($a,$b) => $b['price'] <=> $a['price']); break;
-    case 'official-store':   // only Uniforms
-        $picks = array_values(array_filter($picks, fn($p) => $p['category']==='Uniforms')); break;
-    case 'coveted-product':  // lowest stock
-        usort($picks, fn($a,$b) => ($a['total_stock']??0) <=> ($b['total_stock']??0)); break;
-    case 'best-seller':
-    default:                 // highest stock
-        usort($picks, fn($a,$b) => ($b['total_stock']??0) <=> ($a['total_stock']??0)); break;
-}
-$picks = array_slice($picks, 0, 8);
+// ========================================================
+// AJAX API: HANDLE ALL STOREFRONT ACTIONS (Cart & Checkout)
+// ========================================================
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action'])) {
+    header('Content-Type: application/json');
+    $action = $_POST['ajax_action'];
 
-// Helpers
-function stockPct(int $stock, int $sold = 15): int {
-    $total = $stock + $sold;
-    return $total ? (int)round(($sold / $total) * 100) : 0;
-}
-function fakeOldPrice(float $p): int { return (int)round($p * 1.3 / 10) * 10; }
-function soldLabel(int $stock): string {
-    $sold = max(1, 45 - (int)floor($stock/4));
-    if ($sold > 10000) return '10K+ Sold';
-    if ($sold > 5000)  return '5K+ Sold';
-    if ($sold > 1000)  return '1K+ Sold';
-    if ($sold > 500)   return '500+ Sold';
-    if ($sold > 100)   return '100+ Sold';
-    return $sold . ' Sold';
-}
-
-/**
- * Resolve a product image path for the STUDENT side (home.php at project root).
- * The admin uploader stores paths as 'uploads/xxx.png' (relative to /adminSide/*.php)
- * or '../assets/images/xxx.png' (also relative to /adminSide/).
- * From /home.php those need to become 'adminSide/uploads/...' and 'assets/images/...'.
- */
-function resolveImage(?string $path): string {
-    $fallback = 'assets/images/uniformnobg.png';
-    if (!$path) return $fallback;
-    $p = trim($path);
-
-    // Already absolute (http/https/data:)
-    if (preg_match('#^(https?:|data:)#i', $p)) return $p;
-
-    // Strip admin-side "../" prefix (e.g. "../assets/images/x.png" -> "assets/images/x.png")
-    if (str_starts_with($p, '../')) $p = substr($p, 3);
-
-    // Path starting with "uploads/" came from the admin image uploader
-    // and physically lives at /app/CHIMSTOKET/adminSide/uploads/*
-    if (str_starts_with($p, 'uploads/')) {
-        $p = 'adminSide/' . $p;
+    if ($action === 'add_to_cart') {
+        $pid = (int)$_POST['product_id'];
+        $qty = (int)$_POST['quantity'];
+        $success = ClientSideModel::addToCart($studentId, $pid, $qty);
+        echo json_encode(['success' => $success, 'cartCount' => ClientSideModel::getCartCount($studentId)]);
+        exit;
     }
 
-    // Verify the file exists; if not, fall back.
-    $abs = __DIR__ . '/' . $p;
-    return is_file($abs) ? $p : $fallback;
+    if ($action === 'load_cart') {
+        $items = ClientSideModel::getCartItems($studentId);
+        foreach($items as &$item) {
+            $item['image'] = ClientSideController::resolveImage($item['image']);
+        }
+        echo json_encode(['success' => true, 'items' => $items]);
+        exit;
+    }
+
+    if ($action === 'remove_item') {
+        $cartId = (int)$_POST['cart_id'];
+        $success = ClientSideModel::removeCartItem($cartId, $studentId);
+        echo json_encode(['success' => $success, 'cartCount' => ClientSideModel::getCartCount($studentId)]);
+        exit;
+    }
+
+    if ($action === 'checkout') {
+        $result = ClientSideModel::checkout($studentId);
+        echo json_encode($result);
+        exit;
+    }
 }
 
-// Notification data
-$unread        = MessageModel::unreadCount();
-$cartCount     = 2; // decorative (no cart yet)
-$notifMessages = array_slice(MessageModel::getAll('inbox'), 0, 4);
+// ========================================================
+// AJAX API: FETCH PRODUCT DATA FOR THE QUICK-VIEW MODAL
+// ========================================================
+if (isset($_GET['ajax_product_id'])) {
+    header('Content-Type: application/json');
+    $id = (int)$_GET['ajax_product_id'];
+    $product = ClientSideModel::getProductById($id);
+    
+    if ($product) {
+        $product['image_resolved'] = ClientSideController::resolveImage($product['image']);
+        $product['old_price'] = ClientSideController::fakeOldPrice($product['price']);
+        $product['sold_label'] = ClientSideController::soldLabel($product['total_stock']);
+        echo json_encode(['success' => true, 'product' => $product]);
+    } else {
+        echo json_encode(['success' => false, 'error' => 'Product not found']);
+    }
+    exit;
+}
+// ========================================================
 
-// Featured Collections — map design titles to real DB categories so prices are live
+$storeData = ClientSideController::getHomePageData($_GET);
+
+$categoryFilter = $storeData['categoryFilter'];
+$search         = $storeData['search'];
+$chipFilter     = $storeData['chipFilter'];
+$byCategory     = $storeData['byCategory'];
+$flashProducts  = $storeData['flashProducts'];
+$picks          = $storeData['picks'];
+
+// Fetch the real cart count from the database
+$cartCount = ClientSideModel::getCartCount($studentId); 
+
 $featured = [
     'Official Uniforms'   => ['icon' => 'fa-university',     'sub' => 'Standard daily wear',   'db_cat' => 'Uniforms'],
     'Athletic Department' => ['icon' => 'fa-running',        'sub' => 'Unleash your energy',   'db_cat' => 'PE Attire'],
@@ -106,16 +96,14 @@ $featured = [
 ?>
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CHMSTORE - Shop</title>
-    <link rel="stylesheet" href="css/home.css">
+    <link rel="stylesheet" href="css/home.css?v=4">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-
 <body>
 
     <!-- Utility Top Bar -->
@@ -124,12 +112,11 @@ $featured = [
             <span><i class="fas fa-mobile-alt"></i> CHMSTORE App</span>
         </div>
         <div class="top-bar-right">
-            <a href="#">About BAO</a>
-            <a href="#">Pick-up Guidelines</a>
-            <a href="#">Promo</a>
+            <a href="javascript:void(0);">About BAO</a>
+            <a href="javascript:void(0);">Pick-up Guidelines</a>
             <span class="divider">|</span>
-            <a href="#" class="auth-link">Profile</a>
-            <a href="#" class="auth-link">Settings</a>
+            <a href="javascript:void(0);" class="auth-link"><i class="fas fa-user-circle"></i> <?= htmlspecialchars($studentName) ?></a>
+            <a href="studentLogout.php" class="auth-link" style="color: var(--crimson) !important;">Logout</a>
         </div>
     </div>
 
@@ -138,7 +125,7 @@ $featured = [
         <div class="nav-container">
             <div class="nav-brand">CHMSTORE</div>
 
-            <form class="nav-search-wrapper" method="GET" action="home.php">
+            <form class="nav-search-wrapper" id="searchForm" method="GET" action="home.php">
                 <select class="category-select" name="category">
                     <option value="all" <?= $categoryFilter==='all'?'selected':'' ?>>All Category</option>
                     <option value="Uniforms"      <?= $categoryFilter==='Uniforms'?'selected':'' ?>>Uniforms</option>
@@ -147,135 +134,30 @@ $featured = [
                     <option value="College Items" <?= $categoryFilter==='College Items'?'selected':'' ?>>College Items</option>
                 </select>
                 <div class="search-divider"></div>
-                <input type="text" name="q" class="search-input"
-                       placeholder="Search product here..." value="<?= htmlspecialchars($search) ?>">
+                <input type="text" name="q" class="search-input" placeholder="Search product here..." value="<?= htmlspecialchars($search) ?>">
                 <button class="search-btn" type="submit"><i class="fas fa-search"></i></button>
             </form>
 
             <div class="nav-icons">
-                <div class="icon-btn">
-                    <i class="fas fa-shopping-bag"></i>
-                    <span class="badge"><?= $cartCount ?></span>
-                </div>
-
-                <!-- Notification Bell & Popout -->
-                <div class="icon-btn" id="notifTrigger">
-                    <i class="fas fa-bell"></i>
-                    <span class="badge red"><?= max($unread, 5) ?></span>
-
-                    <!-- Notification Popout Panel -->
-                    <div class="notif-popout" id="notifPanel">
-
-                        <div class="notif-header">
-                            <h3>Notifications</h3>
-                            <button class="notif-close" id="closeNotif"><i class="fas fa-times"></i></button>
-                        </div>
-
-                        <div class="notif-tabs">
-                            <div class="notif-tab active">View All <span class="tab-badge"><?= max($unread, 5) ?></span></div>
-                            <div class="notif-tab">Orders</div>
-                            <div class="notif-tab">Messages</div>
-                            <div class="notif-tab">Alerts</div>
-                            <a href="#" class="mark-read">Mark all read</a>
-                        </div>
-
-                        <div class="notif-list">
-
-                            <!-- Item 1: Admin order status update (real-looking) -->
-                            <div class="notif-item unread">
-                                <div class="notif-avatar">
-                                    <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&auto=format&fit=crop&w=100&q=80" alt="Admin Rose">
-                                    <div class="status-dot"></div>
-                                </div>
-                                <div class="notif-content">
-                                    <p><strong>Admin Rose</strong> changed your order status to <strong>Ready for Pickup</strong>.</p>
-                                    <span class="notif-meta">12 minutes ago | Order #1024</span>
-                                </div>
-                            </div>
-
-                            <!-- Item 2: Real system alert with product attachments -->
-                            <div class="notif-item">
-                                <div class="notif-avatar">
-                                    <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=100&q=80" alt="System">
-                                </div>
-                                <div class="notif-content">
-                                    <p><strong>System Alert</strong> attached new products to <strong>Official Uniforms</strong></p>
-                                    <span class="notif-meta">2 hours ago | Inventory Update</span>
-
-                                    <div class="notif-attachments">
-                                        <?php $uniformImgs = array_slice($byCategory['Uniforms'] ?? [], 0, 2); ?>
-                                        <?php foreach ($uniformImgs as $u): ?>
-                                            <div class="att-img" style="background-image: url('<?= htmlspecialchars(resolveImage($u['image'])) ?>');"></div>
-                                        <?php endforeach; ?>
-                                        <?php if (count($byCategory['Uniforms'] ?? []) > 2): ?>
-                                            <div class="att-more">+<?= count($byCategory['Uniforms']) - 2 ?></div>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Item 3: Receipt -->
-                            <div class="notif-item">
-                                <div class="notif-avatar">
-                                    <div class="icon-avatar"><i class="fas fa-file-invoice"></i></div>
-                                    <div class="status-dot"></div>
-                                </div>
-                                <div class="notif-content">
-                                    <p><strong>BOA Office</strong> generated a receipt for your transaction.</p>
-                                    <span class="notif-meta">5 hours ago | Billing</span>
-
-                                    <div class="notif-file">
-                                        <div class="file-info">
-                                            <i class="fas fa-file-pdf file-icon-blue"></i>
-                                            <div>
-                                                <span class="file-name">Receipt_1024.pdf</span>
-                                                <span class="file-size">1.2mb</span>
-                                            </div>
-                                        </div>
-                                        <button class="dl-btn"><i class="fas fa-cloud-download-alt"></i></button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Item 4: Real admin inbox preview (from DB) -->
-                            <?php $latest = $notifMessages[0] ?? null; if ($latest): ?>
-                            <div class="notif-item <?= $latest['is_read'] ? '' : 'unread' ?>">
-                                <div class="notif-avatar">
-                                    <div class="icon-avatar green"><i class="fas fa-box-open"></i></div>
-                                    <div class="status-dot"></div>
-                                </div>
-                                <div class="notif-content">
-                                    <p><strong><?= htmlspecialchars($latest['sender_name']) ?></strong> —
-                                       <?= htmlspecialchars(mb_strimwidth($latest['msg_subject'], 0, 60, '…')) ?></p>
-                                    <span class="notif-meta"><?= htmlspecialchars($latest['date_added']) ?> | Admin Messages <?php if (!$latest['is_read']): ?><span class="badge-new">New</span><?php endif; ?></span>
-
-                                    <div class="notif-actions">
-                                        <button class="btn-accept">Reply</button>
-                                        <button class="btn-decline">Archive</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <?php endif; ?>
-
-                        </div>
-                        <div class="notif-footer">
-                            <a href="#">See all notifications</a>
-                        </div>
-                    </div>
+                <!-- Notifications Removed. Cart is now the primary action -->
+                <div class="icon-btn" id="cartTrigger">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span class="badge" id="navCartCount"><?= $cartCount ?></span>
                 </div>
             </div>
         </div>
     </nav>
 
-    <main class="store-layout">
-        <!-- Hero Section -->
+    <!-- WRAPPER FOR SPA UPDATES -->
+    <main class="store-layout" id="storeMain">
+        
+        <!-- Personalized Hero Section -->
         <section class="hero-banner">
             <div class="hero-content">
                 <span class="hero-hashtag">#CampusEssentials</span>
-                <h1 class="hero-title">Ready for<br>Next<span> Semester?</span></h1>
+                <h1 class="hero-title">Ready for<br>Next Semester,<br><span><?= htmlspecialchars(explode(' ', trim($studentName))[0]) ?>?</span></h1>
                 <p class="hero-subtitle">Redefine your everyday style. Official uniforms and merchandise available for pick-up.</p>
             </div>
-
             <div class="hero-visuals">
                 <div class="display-item item-1"></div>
                 <div class="display-item item-2"></div>
@@ -285,35 +167,29 @@ $featured = [
 
         <!-- Circular Category Strip -->
         <section class="category-strip">
-            <a class="cat-circle-wrapper" href="home.php?category=Uniforms">
+            <a class="cat-circle-wrapper cat-link" href="home.php?category=Uniforms">
                 <div class="cat-circle cat-img-1"></div>
                 <span>Uniforms</span>
             </a>
-
-            <a class="cat-circle-wrapper" href="home.php?category=PE Attire">
+            <a class="cat-circle-wrapper cat-link" href="home.php?category=PE Attire">
                 <div class="cat-circle cat-img-2"></div>
                 <span>PE Attire</span>
             </a>
-
-            <a class="cat-circle-wrapper" href="home.php?category=Lanyards">
+            <a class="cat-circle-wrapper cat-link" href="home.php?category=Lanyards">
                 <div class="cat-circle cat-img-3"></div>
                 <span>Lanyards</span>
             </a>
-
-            <a class="cat-circle-wrapper" href="home.php?category=College Items">
+            <a class="cat-circle-wrapper cat-link" href="home.php?category=College Items">
                 <div class="cat-circle cat-img-4"></div>
                 <span>College Items</span>
             </a>
-
-            <a class="cat-circle-wrapper" href="home.php?category=all">
-                <div class="cat-circle all-cat">
-                    <i class="fas fa-th-large"></i>
-                </div>
+            <a class="cat-circle-wrapper cat-link" href="home.php?category=all">
+                <div class="cat-circle all-cat"><i class="fas fa-th-large"></i></div>
                 <span>All Category</span>
             </a>
         </section>
 
-        <!-- Flash Sale Section (DB-driven) -->
+        <!-- Flash Sale -->
         <section class="flash-sale">
             <div class="flash-header">
                 <div class="flash-title-group">
@@ -334,13 +210,13 @@ $featured = [
             <div class="product-carousel" id="productCarousel">
                 <?php foreach ($flashProducts as $p):
                     $stock  = (int)$p['total_stock'];
-                    $pct    = stockPct($stock);
+                    $pct    = ClientSideController::stockPct($stock); 
                     $low    = $pct >= 90;
-                    $img    = $p['image'] ?: 'assets/images/uniformnobg.png';
+                    $img    = ClientSideController::resolveImage($p['image']);
                     $sold   = max(1, 15 - (int)floor($stock/3));
                     $denom  = $sold + $stock;
                 ?>
-                <div class="store-card">
+                <a href="javascript:void(0);" data-product-id="<?= (int)$p['id'] ?>" class="store-card view-product-btn" style="text-decoration: none;">
                     <div class="card-image" style="background-image: url('<?= htmlspecialchars($img) ?>');">
                         <button class="wishlist-btn"><i class="fas fa-heart"></i></button>
                     </div>
@@ -348,7 +224,7 @@ $featured = [
                         <h3 class="card-title"><?= htmlspecialchars($p['name']) ?></h3>
                         <div class="card-pricing">
                             <span class="current-price">₱<?= number_format($p['price'], 2) ?></span>
-                            <span class="old-price">₱<?= number_format(fakeOldPrice($p['price']), 2) ?></span>
+                            <span class="old-price">₱<?= number_format(ClientSideController::fakeOldPrice($p['price']), 2) ?></span>
                         </div>
                         <div class="stock-indicator">
                             <div class="stock-bar-bg">
@@ -359,12 +235,12 @@ $featured = [
                             </span>
                         </div>
                     </div>
-                </div>
+                </a>
                 <?php endforeach; ?>
             </div>
         </section>
 
-        <!-- Todays For You Section (DB-driven grid) -->
+        <!-- Todays Picks -->
         <section class="todays-picks">
             <div class="picks-header">
                 <h2>Todays For You!</h2>
@@ -394,12 +270,12 @@ $featured = [
                     </p>
                 <?php else: ?>
                     <?php foreach ($picks as $p):
-                        $img = resolveImage($p['image']);
+                        $img = ClientSideController::resolveImage($p['image']);
                         $stock = (int)$p['total_stock'];
                         $hasDiscount = $chipFilter === 'special-discount' || ($stock >= 15);
                     ?>
                     <div class="store-card">
-                        <a href="home.php?product=<?= (int)$p['id'] ?>" class="card-clickable-area">
+                        <a href="javascript:void(0);" data-product-id="<?= (int)$p['id'] ?>" class="card-clickable-area view-product-btn">
                             <div class="card-image" style="background-image: url('<?= htmlspecialchars($img) ?>');"></div>
                             <div class="card-details">
                                 <h3 class="card-title"><?= htmlspecialchars($p['name']) ?></h3>
@@ -407,12 +283,12 @@ $featured = [
                                     <i class="fas fa-star"></i>
                                     <span class="rating-score">4.9</span>
                                     <span class="dot-separator">•</span>
-                                    <span class="sold-count"><?= soldLabel($stock) ?></span>
+                                    <span class="sold-count"><?= ClientSideController::soldLabel($stock) ?></span>
                                 </div>
                                 <div class="card-pricing">
                                     <span class="current-price">₱<?= number_format($p['price'], 2) ?></span>
                                     <?php if ($hasDiscount): ?>
-                                        <span class="old-price">₱<?= number_format(fakeOldPrice($p['price']), 2) ?></span>
+                                        <span class="old-price">₱<?= number_format(ClientSideController::fakeOldPrice($p['price']), 2) ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -424,30 +300,25 @@ $featured = [
             </div>
         </section>
 
-        <!-- Best Selling Collections / Featured Collections (DB-enhanced) -->
+        <!-- Featured Collections -->
         <section class="best-selling-collections">
             <h2 class="section-title" style="text-align: center; margin-bottom: 40px;">Featured Collections</h2>
-
             <div class="collections-wrapper">
-
-                <!-- Left Banner Card -->
                 <div class="promo-tall-card glass-card">
                     <?php $heroProduct = $flashProducts[0] ?? null; ?>
-                    <div class="promo-floating-img" style="background-image: url('<?= htmlspecialchars(resolveImage($heroProduct['image'] ?? null)) ?>');"></div>
+                    <div class="promo-floating-img" style="background-image: url('<?= htmlspecialchars(ClientSideController::resolveImage($heroProduct['image'] ?? null)) ?>');"></div>
                     <div class="promo-tall-text">
                         <h3>CHMSU Varsity</h3>
                         <p>Shop, Explore, and Show your School Pride with our premium athletic gear!</p>
-                        <a href="home.php?category=PE Attire" class="btn-outline" style="text-decoration:none;display:inline-block;">Explore More</a>
+                        <a href="home.php?category=PE Attire" class="btn-outline cat-link" style="text-decoration:none;display:inline-block;">Explore More</a>
                     </div>
                 </div>
 
-                <!-- Right Grid (4 Collection Cards — DB-enhanced) -->
                 <div class="collections-grid">
-
                     <?php $idx = 1; foreach ($featured as $title => $meta):
                         $rows = $byCategory[$meta['db_cat']] ?? [];
                         $mini = array_slice($rows, 0, 3); ?>
-                    <a class="collection-box" href="home.php?category=<?= urlencode($meta['db_cat']) ?>" style="text-decoration:none;color:inherit;">
+                    <a class="collection-box cat-link" href="home.php?category=<?= urlencode($meta['db_cat']) ?>" style="text-decoration:none;color:inherit;">
                         <div class="coll-header">
                             <div class="coll-logo">
                                 <i class="fas <?= $meta['icon'] ?>"></i>
@@ -460,7 +331,7 @@ $featured = [
                         </div>
                         <div class="coll-products">
                             <?php foreach ($mini as $m):
-                                $mImg = resolveImage($m['image']); ?>
+                                $mImg = ClientSideController::resolveImage($m['image']); ?>
                             <div class="mini-prod">
                                 <div class="m-img m-<?= $idx++ ?>" style="background-image:url('<?= htmlspecialchars($mImg) ?>');background-size:cover;background-position:center;"></div>
                                 <span>₱<?= number_format($m['price'], 0) ?></span>
@@ -475,25 +346,149 @@ $featured = [
                         </div>
                     </a>
                     <?php endforeach; ?>
-
                 </div>
             </div>
         </section>
+
+        <!-- CHECKOUT SUCCESS MODAL -->
+<?php if (isset($_GET['checkout']) && $_GET['checkout'] === 'success' && isset($_SESSION['last_order'])): 
+    $lastOrder = $_SESSION['last_order'];
+    // Clear the session data so the modal doesn't keep appearing
+    unset($_SESSION['last_order']); 
+?>
+<div class="success-modal-overlay" id="successModal">
+    <div class="success-modal-card">
+        <div class="success-animation">
+            <div class="checkmark-circle">
+                <div class="checkmark draw"></div>
+            </div>
+        </div>
+        
+        <h2>Order Successful!</h2>
+        <p>Your order has been placed and is now being processed.</p>
+
+        <div class="success-details-box">
+            <div class="detail-item">
+                <span>Order Code</span>
+                <strong><?= htmlspecialchars($lastOrder['order_code']) ?></strong>
+            </div>
+            <div class="detail-item primary">
+                <span>Pickup Code</span>
+                <strong><?= htmlspecialchars($lastOrder['pickup_code']) ?></strong>
+            </div>
+        </div>
+
+        <div class="success-notice">
+            <i class="fas fa-info-circle"></i>
+            <p>Please take a screenshot of your <strong>Pickup Code</strong>. You will need it to claim your items at the BOA office.</p>
+        </div>
+
+        <button class="btn-done" id="btnDoneManual">Great, thanks!</button>
+    </div>
+</div>
+<?php endif; ?>
 
         <footer class="footer">
             <h2 class="footer-brand">CHMSTORE</h2>
             <div class="footer-bottom">
                 <span class="footer-school">CHMSU</span>
                 <div class="footer-socials">
-                    <a href="#"><i class="fab fa-facebook-f"></i></a>
-                    <a href="#"><i class="fab fa-instagram"></i></a>
-                    <a href="#"><i class="fab fa-tiktok"></i></a>
+                    <a href="javascript:void(0);"><i class="fab fa-facebook-f"></i></a>
+                    <a href="javascript:void(0);"><i class="fab fa-instagram"></i></a>
+                    <a href="javascript:void(0);"><i class="fab fa-tiktok"></i></a>
                 </div>
             </div>
         </footer>
     </main>
 
-    <script src="js/home.js"></script>
-</body>
+    <!-- ========================================= -->
+    <!-- SLIDE-OUT CART SIDEBAR                    -->
+    <!-- ========================================= -->
+    <div class="cart-sidebar-overlay" id="cartSidebarOverlay"></div>
+    <div class="cart-sidebar" id="cartSidebar">
+        <div class="cart-header">
+            <h3>Your Shopping Cart</h3>
+            <button class="close-cart-btn" id="closeCartBtn"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div class="cart-items-container" id="cartItemsList">
+            <!-- Items loaded via AJAX -->
+            <div style="text-align:center; padding:40px; color:#999;">Loading cart...</div>
+        </div>
 
+        <div class="cart-footer">
+            <div class="cart-total">
+                <span>Total:</span>
+                <span id="cartTotalPrice">₱0.00</span>
+            </div>
+            <button class="checkout-btn" id="checkoutBtn">
+                Proceed to Checkout <i class="fas fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- QUICK VIEW PRODUCT MODAL -->
+    <div class="product-modal-overlay" id="productModal">
+        <div class="product-modal-card">
+            <button class="modal-close-btn" id="closeProductModal"><i class="fas fa-times"></i></button>
+            <div class="modal-layout">
+                <div class="modal-img-col">
+                    <img id="modalImg" src="" alt="Product Image">
+                </div>
+                <div class="modal-info-col">
+                    <span class="modal-category" id="modalCategory">Category</span>
+                    <h2 class="modal-title" id="modalTitle">Product Name</h2>
+                    
+                    <div class="modal-rating">
+                        <i class="fas fa-star"></i> 4.9 <span class="dot">•</span> <span id="modalSold">0 Sold</span>
+                        <span class="stock-badge" id="modalStockStatus">In Stock</span>
+                    </div>
+
+                    <div class="modal-price-box">
+                        <span class="modal-price" id="modalPrice">₱0.00</span>
+                        <span class="modal-old-price" id="modalOldPrice">₱0.00</span>
+                    </div>
+
+                    <p class="modal-desc" id="modalDesc">Product description will appear here.</p>
+
+                    <div class="modal-variants-section" id="modalVariantsContainer">
+                        <h4>Available Options</h4>
+                        <div class="variant-chips" id="modalVariantsList"></div>
+                    </div>
+
+                    <div class="modal-actions">
+                        <div class="qty-selector">
+                            <button id="qtyMinus"><i class="fas fa-minus"></i></button>
+                            <input type="number" id="qtyInput" value="1" min="1">
+                            <button id="qtyPlus"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <!-- IMPORTANT: ADDED ID FOR AJAX ADD TO CART -->
+                        <button class="add-to-cart-btn" id="modalAddToCartBtn">
+                            <i class="fas fa-shopping-bag"></i> Add to Cart
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+    document.getElementById('btnDoneManual').addEventListener('click', function() {
+        const modal = document.getElementById('successModal');
+        if (modal) {
+            modal.style.opacity = '0';
+            setTimeout(() => {
+                window.history.replaceState({}, document.title, window.location.pathname);
+                modal.remove();
+            }, 300);
+        }
+    });
+</script>
+
+    <script src="js/home.js"></script>
+    
+</body>
 </html>
