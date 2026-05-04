@@ -225,3 +225,165 @@ body {
         display: none; 
     }
 }
+
+/* =========================================
+   GOOGLE AUTHENTICATOR MODAL DESIGN
+   ========================================= */
+.otp-modal-overlay {
+    position: fixed; 
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6); 
+    backdrop-filter: blur(8px);
+    z-index: 100000; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    opacity: 0; 
+    visibility: hidden; 
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.otp-modal-overlay.show { 
+    opacity: 1; 
+    visibility: visible; 
+}
+
+.otp-modal-card {
+    background: #ffffff; 
+    width: 100%; 
+    max-width: 420px;
+    border-radius: 16px; 
+    padding: 40px 30px; 
+    text-align: center;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    /* The Slide-Up Animation */
+    transform: translateY(40px) scale(0.95); 
+    animation: authSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes authSlideUp { 
+    to { 
+        transform: translateY(0) scale(1); 
+    } 
+}
+
+.otp-modal-card h2 { 
+    color: #1a1a1a; 
+    font-size: 1.5rem; 
+    font-weight: 700; 
+    margin-bottom: 8px; 
+}
+
+.otp-modal-card p { 
+    color: #6b7280; 
+    font-size: 0.9rem; 
+    line-height: 1.5; 
+}
+
+/* QR Code Container with subtle pulse */
+.qr-container {
+    background: #ffffff; 
+    padding: 15px; 
+    display: inline-block; 
+    border-radius: 12px; 
+    border: 2px solid #e5e7eb; 
+    margin: 15px 0;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    animation: qrPulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+@keyframes qrPulse {
+    0%, 100% { border-color: #e5e7eb; }
+    50% { border-color: #0a5c36; box-shadow: 0 0 15px rgba(10, 92, 54, 0.2); }
+}
+
+.qr-container img {
+    width: 160px; 
+    height: 160px;
+    display: block;
+}
+
+.manual-key {
+    font-size: 0.8rem; 
+    color: #4b5563; 
+    font-family: 'Courier New', Courier, monospace; 
+    background: #f3f4f6;
+    padding: 6px 12px;
+    border-radius: 6px;
+    display: inline-block;
+    margin-bottom: 25px;
+    letter-spacing: 1px;
+}
+
+/* Code Input Styling */
+.otp-input-group input {
+    width: 100%; 
+    padding: 15px; 
+    font-size: 2.2rem; 
+    font-weight: 700; 
+    /* Spreads the numbers out to look like separate boxes */
+    letter-spacing: 16px; 
+    text-align: center; 
+    border: 2px solid #d1d5db; 
+    border-radius: 12px;
+    color: #0a5c36; 
+    outline: none; 
+    transition: all 0.3s ease; 
+    margin-bottom: 20px;
+    font-family: monospace;
+}
+
+.otp-input-group input:focus { 
+    border-color: #0a5c36; 
+    box-shadow: 0 0 0 4px rgba(10, 92, 54, 0.15); 
+}
+
+.otp-input-group input::placeholder {
+    color: #9ca3af;
+    font-size: 2rem;
+    transform: translateY(-2px);
+    display: inline-block;
+}
+
+/* Buttons */
+.btn-verify {
+    width: 100%; 
+    padding: 16px; 
+    background: #0a5c36; 
+    color: white; 
+    border: none;
+    border-radius: 10px; 
+    font-size: 1.05rem; 
+    font-weight: 600; 
+    cursor: pointer; 
+    transition: all 0.3s ease;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-verify:hover { 
+    background: #074226; 
+    transform: translateY(-2px); 
+    box-shadow: 0 4px 12px rgba(10, 92, 54, 0.3);
+}
+
+.btn-verify i {
+    font-size: 1.1rem;
+}
+
+.btn-cancel-otp {
+    background: none; 
+    border: none; 
+    color: #6b7280; 
+    font-size: 0.9rem;
+    font-weight: 500; 
+    cursor: pointer; 
+    transition: color 0.2s ease;
+    padding: 10px;
+}
+
+.btn-cancel-otp:hover { 
+    color: #dc2626; 
+}

@@ -114,23 +114,61 @@ class ClientSideController {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $action = $_POST['action'] ?? '';
             
-            // --- REGISTRATION ---
+            // --- REGISTRATION (Step 1: Generate QR Code) ---
             if ($action === 'register') {
                 $studentNo = trim($_POST['school_id'] ?? ''); 
                 $name      = trim($_POST['full_name'] ?? '');
                 $email     = trim($_POST['email'] ?? '');
                 $pass      = $_POST['password'] ?? '';
                 
-                if (ClientSideModel::registerStudent($studentNo, $name, $email, $pass)) {
-                    ClientSideModel::loginStudent($email, $pass);
-                    header('Location: ../public/home.php'); 
+                $result = PendingUsers::registerPendingStudent($studentNo, $name, $email, $pass);
+                
+                if ($result['success']) {
+                    if (session_status() === PHP_SESSION_NONE) session_start();
+                    $_SESSION['pending_otp_email'] = $email;
+                    // SAVE THE QR CODE TO THE SESSION!
+                    $_SESSION['pending_qr_code']   = $result['qr_code'];
+                    $_SESSION['pending_secret']    = $result['secret']; 
+                    
+                    header('Location: ../public/studentLogin.php'); 
                     exit;
                 } else {
-                    self::setFlash('error_register', "Registration failed. The Student No. '{$studentNo}' or Email '{$email}' is already in use.");
+                    self::setFlash('error_register', $result['error']);
                     header('Location: ../public/studentLogin.php');
                     exit;
                 }
-            } 
+            }
+            
+            // --- OTP VERIFICATION (Step 2: Verify App Code) ---
+            elseif ($action === 'verify_otp') {
+                if (session_status() === PHP_SESSION_NONE) session_start();
+                $email = $_SESSION['pending_otp_email'] ?? '';
+                $otp   = trim($_POST['otp_code'] ?? '');
+
+                $result = PendingUsers::verifyOtpAndRegister($email, $otp);
+
+                if ($result['success']) {
+                    unset($_SESSION['pending_otp_email']); 
+                    unset($_SESSION['pending_qr_code']);
+                    unset($_SESSION['pending_secret']);
+                    header('Location: ../public/home.php'); 
+                    exit;
+                } else {
+                    self::setFlash('error_otp', $result['error']);
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+            }
+
+            // --- CANCEL REGISTRATION ---
+            elseif ($action === 'cancel_registration') {
+                if (session_status() === PHP_SESSION_NONE) session_start();
+                unset($_SESSION['pending_otp_email']);
+                unset($_SESSION['pending_qr_code']);
+                unset($_SESSION['pending_secret']);
+                header('Location: ../public/studentLogin.php');
+                exit;
+            }
             
             // --- LOGIN ---
             elseif ($action === 'login') {
@@ -196,7 +234,6 @@ class ClientSideController {
                 $result = ClientSideModel::checkout($studentId, $paymentMethod, $proofImagePath);
 
                 if ($result['success']) {
-                    // Save the success data to session so we can show it on the home page
                     $_SESSION['last_order'] = $result;
                     header('Location: ../public/home.php?checkout=success');
                     exit;
@@ -211,8 +248,8 @@ class ClientSideController {
 }
 
 // Route POST requests automatically when this file is hit
-// Note: We added 'process_checkout' to the allowed array here!
-if (isset($_POST['action']) && in_array($_POST['action'], ['login', 'register', 'process_checkout'])) {
+// ⚠️ Updated the allowed array to include 'verify_otp' and 'cancel_registration'
+if (isset($_POST['action']) && in_array($_POST['action'], ['login', 'register', 'verify_otp', 'cancel_registration', 'process_checkout'])) {
     ClientSideController::handleAuth();
 }
 ?>

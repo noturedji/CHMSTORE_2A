@@ -51,7 +51,8 @@ class UserModel {
 class ProductModel {
     public static function getAll($category = null, $search = null) {
         $db = Database::pdo();
-        $sql = "SELECT * FROM products WHERE 1=1";
+        // ⚠️ UPDATED: Now filters out 'archived' products automatically
+        $sql = "SELECT * FROM products WHERE status != 'archived'";
         $params = [];
 
         if ($category) {
@@ -107,8 +108,18 @@ class ProductModel {
 
     public static function delete($id) {
         $db = Database::pdo();
-        $stmt = $db->prepare("DELETE FROM products WHERE id = ?");
-        return $stmt->execute([$id]);
+        try {
+            // Attempt to completely delete the product
+            $stmt = $db->prepare("DELETE FROM products WHERE id = ?");
+            return $stmt->execute([$id]);
+        } catch (PDOException $e) {
+            // ⚠️ UPDATED: Catch foreign key errors (code 23000) and soft-delete instead
+            if ($e->getCode() == '23000') {
+                $stmt = $db->prepare("UPDATE products SET status = 'archived' WHERE id = ?");
+                return $stmt->execute([$id]);
+            }
+            throw $e; // Re-throw if it's a different database error
+        }
     }
 
     public static function setStatus($id, $status) {

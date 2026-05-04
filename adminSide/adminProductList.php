@@ -148,6 +148,16 @@ $products = ProductModel::getAll($category==='all'?null:$category, $search ?: nu
                                 <i class="fas fa-eye-slash"></i>
                                 <?= $p['status']==='published' ? 'Unpublish' : 'Publish' ?>
                             </button>
+                            
+                            <!-- NEW DELETE BUTTON -->
+                            <form action="../controllers/adminController.php" method="POST" style="margin: 0;" onsubmit="return confirm('Are you sure you want to completely delete this product? This action cannot be undone!');">
+                                <input type="hidden" name="action" value="delete_product">
+                                <input type="hidden" name="product_id" value="<?= (int)$p['id'] ?>">
+                                <button type="submit" class="btn-overlay-delete">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                            </form>
+                            
                         </div>
                     </div>
                 </div>

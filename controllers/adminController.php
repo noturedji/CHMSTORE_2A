@@ -168,6 +168,29 @@ class AdminController {
         }
     }
 
+    // ==========================================
+    // NEW: COMPLETE PRODUCT DELETION
+    // ==========================================
+    public static function deleteProduct() {
+        MainController::requireLogin();
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $productId = $_POST['product_id'] ?? null;
+            
+            if ($productId) {
+                // Wipe the variants first so we don't leave ghost data
+                ProductModel::deleteVariants($productId);
+                // Wipe the main product
+                ProductModel::delete($productId);
+                
+                MainController::setFlash('success', 'Product completely deleted.');
+            }
+            
+            // Send them right back to the product list
+            MainController::redirect('../adminSide/adminProductList.php');
+        }
+    }
+
     public static function handleInboxAction() {
         MainController::requireLogin();
 
@@ -287,7 +310,8 @@ class AdminController {
 // ====================================================
 // CENTRAL ROUTER
 // ====================================================
-$method = $_GET['method'] ?? $_POST['method'] ?? $_GET['action'] ?? '';
+// ⚠️ UPDATED: Added $_POST['action'] here so it catches the Delete Form!
+$method = $_GET['method'] ?? $_POST['method'] ?? $_POST['action'] ?? $_GET['action'] ?? '';
 
 switch ($method) {
     case 'login':
@@ -302,6 +326,11 @@ switch ($method) {
     case 'addProduct':
     case 'adminAddProductFunction': 
         AdminController::addProduct();
+        break;
+
+    // ⚠️ NEW CASE FOR THE DELETE BUTTON
+    case 'delete_product':
+        AdminController::deleteProduct();
         break;
 
     case 'handleInboxAction':

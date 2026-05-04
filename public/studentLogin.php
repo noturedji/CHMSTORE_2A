@@ -104,5 +104,50 @@ $flash = ClientSideController::getFlash();
 </div>
 
 <script src="js/studentLogin.js"></script>
+
+<!-- =========================================
+     GOOGLE AUTHENTICATOR MODAL
+     ========================================= -->
+<?php if (isset($_SESSION['pending_otp_email'])): ?>
+    <div class="otp-modal-overlay show" id="otpModal">
+        <div class="otp-modal-card">
+            <h2>Secure Your Account</h2>
+            <p style="font-size: 0.85rem; margin-bottom: 15px;">1. Download the <strong>Google Authenticator</strong> app.<br>2. Scan the QR Code below.</p>
+            
+            <!-- THE DYNAMIC QR CODE -->
+            <?php if(isset($_SESSION['pending_qr_code'])): ?>
+                <div style="background: #fff; padding: 10px; display: inline-block; border-radius: 12px; border: 2px solid #e5e7eb; margin-bottom: 10px;">
+                    <img src="<?= $_SESSION['pending_qr_code'] ?>" alt="QR Code" style="width: 150px; height: 150px;">
+                </div>
+                <p style="font-size: 0.75rem; color: #6b7280; font-family: monospace; letter-spacing: 1px; margin-bottom: 20px;">
+                    Manual Key: <?= htmlspecialchars($_SESSION['pending_secret']) ?>
+                </p>
+            <?php endif; ?>
+
+            <?php if ($flash = ClientSideController::getFlash()): ?>
+                <?php if ($flash['type'] === 'error_otp'): ?>
+                    <div style="color: #dc2626; background: #fee2e2; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 0.85rem;">
+                        <i class="fas fa-exclamation-circle"></i> <?= htmlspecialchars($flash['message']) ?>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
+
+            <form action="../controllers/clientSideController.php" method="POST">
+                <input type="hidden" name="action" value="verify_otp">
+                
+                <div class="otp-input-group">
+                    <input type="text" name="otp_code" maxlength="6" placeholder="• • • • • •" required autocomplete="off">
+                </div>
+                
+                <button type="submit" class="btn-verify">Verify & Finish <i class="fas fa-check-circle"></i></button>
+            </form>
+            
+            <form action="../controllers/clientSideController.php" method="POST" style="margin-top: 15px;">
+                <input type="hidden" name="action" value="cancel_registration">
+                <button type="submit" class="btn-cancel-otp">Cancel</button>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
 </body>
 </html>

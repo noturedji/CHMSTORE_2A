@@ -272,3 +272,26 @@ body { background: #f6f7fa; color: var(--text-dark); font-size: 13px; }
     
     .filter-pill { flex: 1; text-align: center; }
 }
+
+/* Delete Button Styling */
+.btn-overlay-delete {
+    background: #dc2626; /* Warning Red */
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Poppins', sans-serif;
+}
+
+.btn-overlay-delete:hover {
+    background: #b91c1c; /* Darker Red on hover */
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}

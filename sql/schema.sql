@@ -1,5 +1,6 @@
 -- ====================================================
--- CHMSTORE (CHIMSTOKET) - MySQL / MariaDB schema v3
+-- CHMSTORE (CHIMSTOKET) - MySQL / MariaDB schema v4
+-- Includes Google Authenticator (TOTP) Support
 -- ====================================================
 SET FOREIGN_KEY_CHECKS=0;
 
@@ -21,6 +22,7 @@ CREATE TABLE `students` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `student_no` VARCHAR(30) NOT NULL UNIQUE,
   `password_hash` VARCHAR(255) NOT NULL,
+  `auth_secret` VARCHAR(100) DEFAULT NULL, -- NEW: Google Authenticator Secret
   `full_name` VARCHAR(120) NOT NULL,
   `email` VARCHAR(150) DEFAULT NULL,
   `course` VARCHAR(80) DEFAULT NULL,
@@ -139,6 +141,22 @@ CREATE TABLE `messages` (
   PRIMARY KEY(`id`), 
   KEY `idx_folder`(`folder`), 
   KEY `idx_read`(`is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 9. PENDING STUDENTS (Holding Area for Google Authenticator)
+DROP TABLE IF EXISTS `pending_students`;
+CREATE TABLE `pending_students` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `student_no` VARCHAR(30) NOT NULL,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `auth_secret` VARCHAR(100) DEFAULT NULL, -- NEW: Google Authenticator Secret
+  `full_name` VARCHAR(120) NOT NULL,
+  `email` VARCHAR(150) NOT NULL,
+  `otp_code` VARCHAR(10) NOT NULL DEFAULT '000000',
+  `expires_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_email` (`email`),
+  UNIQUE KEY `idx_student_no` (`student_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS=1;
