@@ -115,7 +115,11 @@ $featured = [
             <a href="javascript:void(0);">About BAO</a>
             <a href="javascript:void(0);">Pick-up Guidelines</a>
             <span class="divider">|</span>
-            <a href="javascript:void(0);" class="auth-link"><i class="fas fa-user-circle"></i> <?= htmlspecialchars($studentName) ?></a>
+            
+            <a href="profile.php" class="auth-link" style="text-decoration: none; font-weight: 600;">
+                <i class="fas fa-user-circle"></i> <?= htmlspecialchars($studentName) ?>
+            </a>
+            
             <a href="studentLogout.php" class="auth-link" style="color: var(--crimson) !important;">Logout</a>
         </div>
     </div>

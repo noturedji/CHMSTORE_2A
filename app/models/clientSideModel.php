@@ -126,6 +126,54 @@ class ClientSideModel {
     }
 
     // ==========================================
+    // PROFILE & ACCOUNT LOGIC
+    // ==========================================
+    public static function getStudentProfile($studentId) {
+        $db = Database::pdo();
+        $stmt = $db->prepare("SELECT id, student_no, full_name, email, course, year_level, created_at FROM students WHERE id = ?");
+        $stmt->execute([$studentId]);
+        return $stmt->fetch();
+    }
+
+    public static function getStudentOrders($studentId) {
+        $db = Database::pdo();
+        // Fetch orders
+        $stmt = $db->prepare("SELECT * FROM orders WHERE student_id = ? ORDER BY created_at DESC");
+        $stmt->execute([$studentId]);
+        $orders = $stmt->fetchAll();
+
+        // Fetch the items inside those orders
+        $iStmt = $db->prepare("
+            SELECT oi.*, p.name, p.image, pv.variant_name 
+            FROM order_items oi 
+            JOIN products p ON oi.product_id = p.id 
+            LEFT JOIN product_variants pv ON oi.variant_id = pv.id 
+            WHERE oi.order_id = ?
+        ");
+        
+        foreach ($orders as &$order) {
+            $iStmt->execute([$order['id']]);
+            $order['items'] = $iStmt->fetchAll();
+        }
+        return $orders;
+    }
+
+    public static function changePassword($studentId, $currentPass, $newPass) {
+        $db = Database::pdo();
+        $stmt = $db->prepare("SELECT password_hash FROM students WHERE id = ?");
+        $stmt->execute([$studentId]);
+        $user = $stmt->fetch();
+
+        // Verify current password first!
+        if ($user && password_verify($currentPass, $user['password_hash'])) {
+            $newHash = password_hash($newPass, PASSWORD_DEFAULT);
+            $update = $db->prepare("UPDATE students SET password_hash = ? WHERE id = ?");
+            return $update->execute([$newHash, $studentId]);
+        }
+        return false; // Current password was wrong
+    }
+
+    // ==========================================
     // CART & ORDER LOGIC
     // ==========================================
 

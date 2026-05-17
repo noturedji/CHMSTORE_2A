@@ -170,13 +170,14 @@ class ClientSideController {
                 exit;
             }
             
-            // --- LOGIN ---
+            // --- LOGIN (Step 1: Check Password & Trigger 2FA) ---
             elseif ($action === 'login') {
                 $email = trim($_POST['email'] ?? '');
                 $pass  = $_POST['password'] ?? '';
                 
                 $db = Database::pdo();
-                $stmt = $db->prepare("SELECT id, full_name, password_hash FROM students WHERE email = ? LIMIT 1");
+                // We must grab the auth_secret from the database!
+                $stmt = $db->prepare("SELECT id, full_name, password_hash, auth_secret FROM students WHERE email = ? LIMIT 1");
                 $stmt->execute([$email]);
                 $student = $stmt->fetch();
 
@@ -188,15 +189,64 @@ class ClientSideController {
 
                 if (password_verify($pass, $student['password_hash'])) {
                     if (session_status() === PHP_SESSION_NONE) session_start();
-                    $_SESSION['student_id']   = $student['id'];
-                    $_SESSION['student_name'] = $student['full_name'];
-                    header('Location: ../public/home.php'); 
+                    
+                    // INSTEAD OF LOGGING IN, SAVE TEMP DATA AND SHOW 2FA MODAL
+                    $_SESSION['pending_login_id']     = $student['id'];
+                    $_SESSION['pending_login_name']   = $student['full_name'];
+                    $_SESSION['pending_login_secret'] = $student['auth_secret'];
+                    
+                    header('Location: ../public/studentLogin.php'); 
                     exit;
                 } else {
                     self::setFlash('error_login', "Incorrect password. Please try again.");
                     header('Location: ../public/studentLogin.php');
                     exit;
                 }
+            }
+
+            // --- LOGIN OTP VERIFICATION (Step 2: Verify App Code) ---
+            elseif ($action === 'verify_login_otp') {
+                if (session_status() === PHP_SESSION_NONE) session_start();
+                $pendingId = $_SESSION['pending_login_id'] ?? null;
+                $secret    = $_SESSION['pending_login_secret'] ?? null;
+                $otp       = trim($_POST['otp_code'] ?? '');
+
+                if (!$pendingId || !$secret) {
+                    self::setFlash('error_login', 'Session expired. Please log in again.');
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+
+                // Verify the 6-digit code using the library
+                require_once __DIR__ . '/../vendor/autoload.php';
+                $qrcodeprovider = new \RobThree\Auth\Providers\Qr\QRServerProvider();
+                $tfa = new \RobThree\Auth\TwoFactorAuth($qrcodeprovider, 'CHMSTORE');
+
+                $isValid = $tfa->verifyCode($secret, $otp);
+
+                if ($isValid) {
+                    // Officially log them in!
+                    $_SESSION['student_id']   = $pendingId;
+                    $_SESSION['student_name'] = $_SESSION['pending_login_name'];
+
+                    // Clean up temp session
+                    unset($_SESSION['pending_login_id'], $_SESSION['pending_login_name'], $_SESSION['pending_login_secret']);
+
+                    header('Location: ../public/home.php'); 
+                    exit;
+                } else {
+                    self::setFlash('error_login_otp', 'Invalid Authenticator code. Try the next one!');
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+            }
+
+            // --- CANCEL LOGIN ---
+            elseif ($action === 'cancel_login') {
+                if (session_status() === PHP_SESSION_NONE) session_start();
+                unset($_SESSION['pending_login_id'], $_SESSION['pending_login_name'], $_SESSION['pending_login_secret']);
+                header('Location: ../public/studentLogin.php');
+                exit;
             }
 
             // --- PROCESS FINAL CHECKOUT ---
@@ -245,11 +295,54 @@ class ClientSideController {
             }
         }
     }
+    // ==========================================
+    // PROFILE ROUTING
+    // ==========================================
+    public static function handleProfile() {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $action = $_POST['action'] ?? '';
+            
+            if ($action === 'change_password') {
+                if (session_status() === PHP_SESSION_NONE) session_start();
+                $studentId = $_SESSION['student_id'] ?? null;
+
+                if (!$studentId) {
+                    header('Location: ../public/studentLogin.php');
+                    exit;
+                }
+
+                $current = $_POST['current_password'] ?? '';
+                $new     = $_POST['new_password'] ?? '';
+                $confirm = $_POST['confirm_password'] ?? '';
+
+                if ($new !== $confirm) {
+                    self::setFlash('error_profile', "Your new passwords do not match.");
+                } else if (strlen($new) < 6) {
+                    self::setFlash('error_profile', "New password must be at least 6 characters.");
+                } else if (ClientSideModel::changePassword($studentId, $current, $new)) {
+                    self::setFlash('success_profile', "Password updated successfully!");
+                } else {
+                    self::setFlash('error_profile', "Incorrect current password.");
+                }
+                
+                header('Location: ../public/profile.php');
+                exit;
+            }
+        }
+    }
 }
+
+
 
 // Route POST requests automatically when this file is hit
 // ⚠️ Updated the allowed array to include 'verify_otp' and 'cancel_registration'
-if (isset($_POST['action']) && in_array($_POST['action'], ['login', 'register', 'verify_otp', 'cancel_registration', 'process_checkout'])) {
+// Existing auth router...
+if (isset($_POST['action']) && in_array($_POST['action'], ['login', 'register', 'verify_otp', 'cancel_registration', 'process_checkout', 'verify_login_otp', 'cancel_login'])) {
     ClientSideController::handleAuth();
+}
+
+// NEW profile router...
+if (isset($_POST['action']) && in_array($_POST['action'], ['change_password'])) {
+    ClientSideController::handleProfile();
 }
 ?>
